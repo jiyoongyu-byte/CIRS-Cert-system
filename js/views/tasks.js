@@ -119,7 +119,7 @@ export function renderTasks() {
     const today  = todayKst();
 
     const card = t => {
-        const st      = ST[t.status] || ST['지시'];
+        const st      = isNotice(t) && t.status === '작업수행완료' ? { ...ST[t.status], label: '✅ 확인완료' } : (ST[t.status] || ST['지시']);
         const isDone  = isClosed(t);
         const isOrder = (t.type || 'order') === 'order';
         const pc      = PCOLOR[t.priority] || 'var(--text3)';
@@ -161,7 +161,7 @@ export function renderTasks() {
                 </div>
                 ${showBody ? `<div onclick="toggleWoBody(this)" title="클릭하면 펼치기/접기" style="cursor:pointer;margin-top:3px;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escTxt(t.content)}</div>` : ''}
                 ${(t.status === '처리완료' || isDone) && t.completeNote ? `<div style="font-size:11px;padding:5px 10px;margin-top:5px;background:var(--success-light);border-radius:6px;color:var(--success)">
-                    ${isDone ? `✅ 작업수행완료 (${t.completedDate})` : `📨 처리완료 보고 (${t.reportDate})`}: ${escAll(t.completeNote)}
+                    ${isDone ? `✅ ${isNotice(t) ? '확인완료' : '작업수행완료'} (${t.completedDate})` : `📨 처리완료 보고 (${t.reportDate})`}: ${escAll(t.completeNote)}
                 </div>` : ''}
                 ${lastMiss ? `<div style="font-size:11px;padding:5px 10px;margin-top:5px;background:var(--danger-light);border-radius:6px;color:var(--danger)">
                     🚫 수신자 미처리 결정 (${fmtDt(lastMiss.at).slice(0, 10)}): ${escAll(lastMiss.note)}

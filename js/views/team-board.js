@@ -536,7 +536,7 @@ export function exportContractExcel(team) {
             '순번': i + 1,
             '업체명': r.client || '',
             ...(isMed
-                ? { '등급/분류': r.grade || '', '업무유형': r.biztype || '', '제품명/모델': r.product || '' }
+                ? { '등급/분류': r.grade || '', '업무유형': r.biztype || '', '품목/모델명': r.product || '' }
                 : { '인증종류/품목': [certLabel(r), r.etcMemo].filter(Boolean).join(' / ') }),
             '담당자': r.manager || '',
             '계약일': (isMed ? r.startdate : r.contractdate) || '',

@@ -80,7 +80,7 @@ function expenseLines(team, rows) {
     const out = [];
     rows.filter(r => r.recordType === 'contract').forEach(r => {
         const base = contractDate(team, r);
-        [['공장심사비', r.expAudit, r.expAuditDate], ['제품시험비', r.expTest, r.expTestDate], ['출장비', r.expTrip, r.expTripDate]]
+        [['품목심사비', r.expAudit, r.expAuditDate], ['제품시험비', r.expTest, r.expTestDate], ['출장비', r.expTrip, r.expTripDate]]
             .forEach(([label, amt, d]) => {
                 if (!Number(amt)) return;
                 out.push({ r, label, kind: '비용', krw: Number(amt), date: d || base, undated: !d });

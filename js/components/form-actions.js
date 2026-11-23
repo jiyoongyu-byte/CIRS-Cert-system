@@ -25,7 +25,9 @@ export async function saveMed() {
                  : getCurrentYear();
 
     // 현재 메인 단계('완료')를 상태와 연동. 보류·취소는 보존
-    const progressVal = document.getElementById('m-progress')?.value || '';
+    // 메인 단계 칸은 숨김 처리됨 — 수정 시 기존 값을 유지해 덮어쓰지 않음
+    const progressVal = document.getElementById('m-progress')?.value
+                     || (editId ? (state.med.find(x => x.id === editId)?.progress || '') : '');
     const prevStatus  = document.getElementById('m-status')?.value || '진행중';
     const statusVal   = progressVal === '완료' ? '완료'
                       : (prevStatus === '완료' ? '진행중' : prevStatus);
