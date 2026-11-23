@@ -8,6 +8,7 @@ import { initSb, logAudit } from './api.js';
 export const EXEC_DIRECTOR = '지윤규';
 export const STATUS_LIST   = ['재직', '본사 전출', '휴직', '퇴사', '기타'];
 export const TEAMS         = ['의료기기팀', '제품환경인증팀'];
+const TEAM_TXT = { '의료기기팀': '의료기기', '제품환경인증팀': '제품인증' };   // 화면 표시명
 const RESERVED = ['지윤규', '대표이사'];
 
 // DB 조회 실패 시 비상 명단 (2026-10-07 기준)
@@ -160,15 +161,16 @@ function ensureModal() {
         <div id="staffList"></div>
         <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
         <div style="font-weight:700;font-size:13px;margin-bottom:10px">+ 신규 구성원 추가</div>
-        <div style="display:grid;grid-template-columns:1.4fr 1.2fr 1fr .7fr auto;gap:8px;align-items:end">
+        <div style="display:grid;grid-template-columns:1.1fr 1.1fr .9fr 1.6fr .6fr auto;gap:8px;align-items:end">
           <div><label class="form-label">이름</label><input class="form-input" id="staff-new-name" placeholder="예: 홍길동"></div>
           <div><label class="form-label">팀</label><select class="form-select" id="staff-new-team">
-            ${TEAMS.map(t => `<option>${t}</option>`).join('')}</select></div>
+            ${TEAMS.map(t => `<option value="${t}">${TEAM_TXT[t]}</option>`).join('')}</select></div>
           <div><label class="form-label">직급</label><input class="form-input" id="staff-new-pos" placeholder="예: 선 임"></div>
+          <div><label class="form-label">로그인 이메일</label><input class="form-input" id="staff-new-email" placeholder="@cirs-group.com"></div>
           <div><label class="form-label">표시순서</label><input class="form-input" id="staff-new-order" type="number" value="50"></div>
           <button class="btn btn-primary" onclick="staffAdd()">추가</button>
         </div>
-        <div style="font-size:11px;color:var(--text3);margin-top:8px">신규 구성원의 초기 비밀번호는 기존과 동일(cirs2026!)하며, 일반 권한으로 시작합니다.</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">추가하면 로그인 계정이 함께 만들어집니다. 초기 비밀번호는 cirs2026!이며, 첫 로그인 때 변경을 요구합니다.</div>
         <div id="staffMsg" style="font-size:12px;margin-top:10px;min-height:16px"></div>
       </div>
       <div class="modal-footer"><button class="btn" onclick="closeModal('staff')">닫기</button></div>
@@ -186,7 +188,7 @@ function renderStaffList() {
       <tbody>${rows.map((s, i) => `<tr data-name="${esc(s.name)}" style="${s.status !== '재직' ? 'opacity:.6' : ''}">
         <td style="font-weight:700;white-space:nowrap">${esc(s.name)}</td>
         <td><select class="form-select" data-f="team" style="${CMP}width:128px">${TEAMS.map(t =>
-            `<option ${t === s.team ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+            `<option value="${t}" ${t === s.team ? 'selected' : ''}>${TEAM_TXT[t]}</option>`).join('')}</select></td>
         <td><input class="form-input" data-f="position" value="${esc(s.position)}" style="${CMP}width:70px"></td>
         <td><input class="form-input" data-f="sort_order" type="number" value="${Number(s.sort_order) || 0}" style="${CMP}width:56px"></td>
         <td><select class="form-select" data-f="status" style="${CMP}width:100px">${STATUS_LIST.map(t =>
@@ -251,18 +253,26 @@ export async function staffAdd() {
     const team  = document.getElementById('staff-new-team')?.value || '';
     const pos   = (document.getElementById('staff-new-pos')?.value || '').trim();
     const order = parseInt(document.getElementById('staff-new-order')?.value) || 50;
+    const email = (document.getElementById('staff-new-email')?.value || '').trim();
     if (!name)                     { msg('이름을 입력하세요.', false); return; }
     if (RESERVED.includes(name))   { msg('임원 이름은 추가할 수 없습니다.', false); return; }
     if (find(name))                { msg(`'${name}'은(는) 이미 등록되어 있습니다. 상태 변경으로 복원하세요.`, false); return; }
     if (!TEAMS.includes(team))     { msg('팀을 선택하세요.', false); return; }
     const client = initSb();
     if (!client) { msg('DB 연결 실패', false); return; }
+    msg('계정 생성 중…');
+    const { error: fnErr } = await client.functions.invoke('create-staff-account', { body: { name, email } });
+    if (fnErr) {
+        let m = fnErr.message;
+        try { m = (await fnErr.context.json()).error || m; } catch (_) {}
+        msg('계정 생성 실패: ' + m, false); return;
+    }
     const { error } = await client.from('staff').insert({
         name, team, position: pos, is_lead: false, sort_order: order, status: '재직',
     });
-    if (error) { msg('추가 실패: ' + error.message, false); return; }
-    await logAudit('구성원 추가', `${name} (${team}/${pos})`, EXEC_DIRECTOR);
-    ['staff-new-name', 'staff-new-pos'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+    if (error) { msg('계정은 만들어졌으나 명단 추가 실패: ' + error.message, false); return; }
+    await logAudit('구성원 추가', `${name} (${team}/${pos}, ${email})`, EXEC_DIRECTOR);
+    ['staff-new-name', 'staff-new-pos', 'staff-new-email'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
     await afterChange();
     msg(`${name} 추가 완료`);
 }

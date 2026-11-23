@@ -234,7 +234,7 @@ export function renderRevenue() {
                 const remainOrig = Number(r.amount || 0) - paidSame;
                 return `<tr>
                     <td>${i + 1}</td>
-                    <td><span class="badge ${r._team === '의료기기팀' ? 'badge-med' : 'badge-cert'}">${r._team}</span></td>
+                    <td><span class="badge ${r._team === '의료기기팀' ? 'badge-med' : 'badge-cert'}">${r._team === '의료기기팀' ? '의료기기' : '제품인증'}</span></td>
                     <td>${r.client || ''}</td>
                     <td>${r._item}</td>
                     <td>${r.startdate || r.contractdate || ''}</td>

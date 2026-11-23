@@ -136,7 +136,7 @@ function renderMyTasks(state, user, isExec) {
         const pc       = PCOLOR[t.priority] || 'var(--border2)';
         const isOrder  = (t.type || 'order') === 'order';
         const isMine   = t.from === user;
-        return `<div class="ws-item" style="border-left:3px solid ${pc}; cursor:default">
+        return `<div class="ws-item" ondblclick="openTaskFromDash('${t.id}')" title="더블클릭하면 업무지시서를 엽니다" style="border-left:3px solid ${pc}; cursor:pointer">
             <div style="flex:1; min-width:0">
                 <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                     ${isMine ? '📤' : '📥'} ${t.to || '-'} ← ${t.from || '-'}

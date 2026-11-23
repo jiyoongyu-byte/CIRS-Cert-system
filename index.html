@@ -195,11 +195,11 @@ input[type=date]{color-scheme:dark}
     <div class="nav-item" onclick="nav('orgchart',this)"><span class="dot dot-all"></span><span data-ko="조직도" data-zh="组织架构图">조직도</span></div>
     <div class="nav-label" data-ko="수입 계획" data-zh="收入计划">수입 계획</div>
     <div class="nav-item" onclick="nav('revenue',this)"><span class="dot dot-all"></span><span data-ko="수입계획 및 실적" data-zh="收入计划及业绩">수입계획 및 실적</span></div>
-    <div class="nav-label" id="nav-label-med" data-ko="의료기기팀" data-zh="医疗器械组">의료기기팀</div>
+    <div class="nav-label" id="nav-label-med" data-ko="의료기기" data-zh="医疗器械组">의료기기</div>
     <div class="nav-item" id="nav-item-medC" onclick="nav('medContract',this)"><span class="dot dot-med"></span><span data-ko="계약업체" data-zh="签约企业">계약업체</span></div>
     <div class="nav-item" id="nav-item-medCons" onclick="nav('medConsult',this)"><span class="dot dot-med"></span><span data-ko="상담" data-zh="咨询">상담</span></div>
     <div class="nav-item" id="nav-item-medDone" onclick="nav('medDone',this)"><span class="dot dot-med"></span><span data-ko="완료대장" data-zh="完成台账">완료대장</span></div>
-    <div class="nav-label" id="nav-label-cert" data-ko="제품환경인증팀" data-zh="环境认证组">제품환경인증팀</div>
+    <div class="nav-label" id="nav-label-cert" data-ko="제품인증" data-zh="环境认证组">제품인증</div>
     <div class="nav-item" id="nav-item-certC" onclick="nav('certContract',this)"><span class="dot dot-cert"></span><span data-ko="계약업체" data-zh="签约企业">계약업체</span></div>
     <div class="nav-item" id="nav-item-certCons" onclick="nav('certConsult',this)"><span class="dot dot-cert"></span><span data-ko="상담" data-zh="咨询">상담</span></div>
     <div class="nav-item" id="nav-item-certDone" onclick="nav('certDone',this)"><span class="dot dot-cert"></span><span data-ko="완료대장" data-zh="完成台账">완료대장</span></div>
@@ -281,7 +281,7 @@ input[type=date]{color-scheme:dark}
           <!-- 제품환경인증팀 -->
           <div style="flex:1; display:flex; flex-direction:column; align-items:center; padding:0 12px;">
             <div style="width:2px;height:32px;background:var(--border2);"></div>
-            <div style="background:var(--cert);color:#fff;font-weight:800;font-size:13px;padding:10px 20px;border-radius:10px;margin-bottom:0;box-shadow:0 4px 12px rgba(25,168,118,0.3);white-space:nowrap;">제품환경인증팀</div>
+            <div style="background:var(--cert);color:#fff;font-weight:800;font-size:13px;padding:10px 20px;border-radius:10px;margin-bottom:0;box-shadow:0 4px 12px rgba(25,168,118,0.3);white-space:nowrap;">제품인증</div>
             <div style="width:2px;height:24px;background:var(--border2);"></div>
             <!-- 팀원 -->
             <div id="org-members-cert" style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:200px;"></div>
@@ -290,7 +290,7 @@ input[type=date]{color-scheme:dark}
           <!-- 의료기기팀 -->
           <div style="flex:1; display:flex; flex-direction:column; align-items:center; padding:0 12px;">
             <div style="width:2px;height:32px;background:var(--border2);"></div>
-            <div style="background:var(--med);color:#fff;font-weight:800;font-size:13px;padding:10px 20px;border-radius:10px;margin-bottom:0;box-shadow:0 4px 12px rgba(91,110,245,0.3);white-space:nowrap;">의료기기팀</div>
+            <div style="background:var(--med);color:#fff;font-weight:800;font-size:13px;padding:10px 20px;border-radius:10px;margin-bottom:0;box-shadow:0 4px 12px rgba(91,110,245,0.3);white-space:nowrap;">의료기기</div>
             <div style="width:2px;height:24px;background:var(--border2);"></div>
             <!-- 팀원 -->
             <div id="org-members-med" style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:200px;"></div>
@@ -307,7 +307,7 @@ input[type=date]{color-scheme:dark}
 </div>
 <div class="view" id="view-revenue">
   <div style="display:flex;gap:10px;margin-bottom:20px;" id="revTeamSelector">
-    <button class="team-tab" id="rev-tab-med" onclick="switchRevTeam('med',this)"><span data-ko="의료기기팀" data-zh="医疗器械组">의료기기팀</span></button><button class="team-tab" id="rev-tab-cert" onclick="switchRevTeam('cert',this)"><span data-ko="제품환경인증팀" data-zh="环境认证组">제품환경인증팀</span></button><button class="team-tab" id="rev-tab-total" onclick="switchRevTeam('total',this)"><span data-ko="전체 합산" data-zh="整体汇总">전체 합산</span></button>
+    <button class="team-tab" id="rev-tab-med" onclick="switchRevTeam('med',this)"><span data-ko="의료기기" data-zh="医疗器械组">의료기기</span></button><button class="team-tab" id="rev-tab-cert" onclick="switchRevTeam('cert',this)"><span data-ko="제품인증" data-zh="环境认证组">제품인증</span></button><button class="team-tab" id="rev-tab-total" onclick="switchRevTeam('total',this)"><span data-ko="전체 합산" data-zh="整体汇总">전체 합산</span></button>
   </div>
   <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
     <button class="btn btn-sm" onclick="exportRevenueExcel()">📊 <span data-ko="엑셀 다운로드" data-zh="下载Excel">엑셀 다운로드</span></button>
@@ -362,14 +362,14 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-medContract">
-  <div class="section-head"><span class="section-title" id="mcTitle">의료기기팀 · 계약업체</span><div style="display:flex;gap:8px"><button class="btn btn-med" onclick="openMedModal('contract')"><span data-ko="+ 계약업체 추가" data-zh="+ 添加签约企业">+ 계약업체 추가</span></button><button class="btn" onclick="exportContractExcel('med')">📊 <span data-ko="엑셀 다운로드" data-zh="下载Excel">엑셀 다운로드</span></button></div></div>
+  <div class="section-head"><span class="section-title" id="mcTitle">의료기기 · 계약업체</span><div style="display:flex;gap:8px"><button class="btn btn-med" onclick="openMedModal('contract')"><span data-ko="+ 계약업체 추가" data-zh="+ 添加签约企业">+ 계약업체 추가</span></button><button class="btn" onclick="exportContractExcel('med')">📊 <span data-ko="엑셀 다운로드" data-zh="下载Excel">엑셀 다운로드</span></button></div></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="medContractTable">
-    <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('medC','client')">업체명</th><th data-ko="등급/분류" data-zh="等级/分类" onclick="handleSort('medC','grade')">등급/분류</th><th data-ko="업무유형" data-zh="业务类型">업무유형</th><th data-ko="제품명/모델" data-zh="产品名称/型号">제품명/모델</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('medC','manager')">담당자</th><th data-ko="계약일" data-zh="合同日期" onclick="handleSort('medC','startdate')">계약일</th><th data-ko="완료목표" data-zh="目标日期" onclick="handleSort('medC','duedate')">완료목표</th><th data-ko="인증일" data-zh="认证日期" onclick="handleSort('medC','issuedate')">인증일</th><th data-ko="계약금액" data-zh="合同金额" onclick="handleSort('medC','amount')">계약금액</th><th data-ko="잔금" data-zh="余额">잔금</th><th data-ko="진행단계" data-zh="进行阶段">진행단계</th><th data-ko="상태" data-zh="状态">상태</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
+    <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('medC','client')">업체명</th><th data-ko="등급/분류" data-zh="等级/分类" onclick="handleSort('medC','grade')">등급/분류</th><th data-ko="업무유형" data-zh="业务类型">업무유형</th><th data-ko="제품명/모델" data-zh="产品名称/型号">제품명/모델</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('medC','manager')">담당자</th><th data-ko="계약일" data-zh="合同日期" onclick="handleSort('medC','startdate')">계약일</th><th data-ko="완료목표" data-zh="目标日期" onclick="handleSort('medC','duedate')">완료목표</th><th data-ko="인증일" data-zh="认证日期" onclick="handleSort('medC','issuedate')">인증일</th><th data-ko="최초상담→최초계약" data-zh="首次咨询→首次合同">최초상담→최초계약</th><th data-ko="계약금액" data-zh="合同金额" onclick="handleSort('medC','amount')">계약금액</th><th data-ko="잔금" data-zh="余额">잔금</th><th data-ko="진행단계" data-zh="进行阶段">진행단계</th><th data-ko="상태" data-zh="状态">상태</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
   </table></div></div></div>
 </div>
 
 <div class="view" id="view-medConsult">
-  <div class="section-head"><span class="section-title" id="msTitle">의료기기팀 · 상담</span><button class="btn btn-med" onclick="openMedModal('consult')"><span data-ko="+ 상담 추가" data-zh="+ 添加咨询">+ 상담 추가</span></button></div>
+  <div class="section-head"><span class="section-title" id="msTitle">의료기기 · 상담</span><button class="btn btn-med" onclick="openMedModal('consult')"><span data-ko="+ 상담 추가" data-zh="+ 添加咨询">+ 상담 추가</span></button></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="medConsultTable">
     <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('medCons','client')">업체명</th><th data-ko="등급/분류" data-zh="等级/分类" onclick="handleSort('medCons','grade')">등급/분류</th><th data-ko="제품명" data-zh="产品名称">제품명</th><th data-ko="업무유형" data-zh="业务类型">업무유형</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('medCons','manager')">담당자</th><th data-ko="상담일" data-zh="咨询日期" onclick="handleSort('medCons','startdate')">상담일</th><th data-ko="진행상태" data-zh="进行状态">진행상태</th><th data-ko="견적발송일" data-zh="报价日期">견적발송일</th><th data-ko="특이사항" data-zh="特例事项">특이사항</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
   </table></div></div></div>
@@ -380,9 +380,9 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-certContract">
-  <div class="section-head"><span class="section-title" id="ccTitle">제품환경인증팀 · 계약업체</span><div style="display:flex;gap:8px"><button class="btn btn-med" onclick="openCertModal('contract')"><span data-ko="+ 계약업체 추가" data-zh="+ 添加签约企业">+ 계약업체 추가</span></button><button class="btn" onclick="exportContractExcel('cert')">📊 <span data-ko="엑셀 다운로드" data-zh="下载Excel">엑셀 다운로드</span></button></div></div>
+  <div class="section-head"><span class="section-title" id="ccTitle">제품인증 · 계약업체</span><div style="display:flex;gap:8px"><button class="btn btn-med" onclick="openCertModal('contract')"><span data-ko="+ 계약업체 추가" data-zh="+ 添加签约企业">+ 계약업체 추가</span></button><button class="btn" onclick="exportContractExcel('cert')">📊 <span data-ko="엑셀 다운로드" data-zh="下载Excel">엑셀 다운로드</span></button></div></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certContractTable">
-    <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('certC','client')">업체명</th><th data-ko="인증종류/품목" data-zh="认证种类/品目">인증종류/품목</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('certC','manager')">담당자</th><th data-ko="계약일" data-zh="合同日期" onclick="handleSort('certC','contractdate')">계약일</th><th data-ko="완료목표" data-zh="目标日期" onclick="handleSort('certC','duedate')">완료목표</th><th data-ko="인증일" data-zh="认证日期" onclick="handleSort('certC','issuedate')">인증일</th><th data-ko="계약금액" data-zh="合同金额" onclick="handleSort('certC','amount')">계약금액</th><th data-ko="잔금" data-zh="余额">잔금</th><th data-ko="진행단계" data-zh="进行阶段" onclick="handleSort('certC','stage')">진행단계</th><th data-ko="상태" data-zh="状态">상태</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
+    <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('certC','client')">업체명</th><th data-ko="인증종류/품목" data-zh="认证种类/品目">인증종류/품목</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('certC','manager')">담당자</th><th data-ko="계약일" data-zh="合同日期" onclick="handleSort('certC','contractdate')">계약일</th><th data-ko="완료목표" data-zh="目标日期" onclick="handleSort('certC','duedate')">완료목표</th><th data-ko="인증일" data-zh="认证日期" onclick="handleSort('certC','issuedate')">인증일</th><th data-ko="최초상담→최초계약" data-zh="首次咨询→首次合同">최초상담→최초계약</th><th data-ko="계약금액" data-zh="合同金额" onclick="handleSort('certC','amount')">계약금액</th><th data-ko="잔금" data-zh="余额">잔금</th><th data-ko="진행단계" data-zh="进行阶段" onclick="handleSort('certC','stage')">진행단계</th><th data-ko="상태" data-zh="状态">상태</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
   </table></div></div></div>
   <div class="section-head"><span class="section-title" style="color:var(--success)" id="ccDoneTitle">✅ 완료된 계약</span></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certContractDoneTable">
@@ -391,7 +391,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-certConsult">
-  <div class="section-head"><span class="section-title" id="csTitle">제품환경인증팀 · 상담</span><button class="btn btn-med" onclick="openCertModal('consult')"><span data-ko="+ 상담 추가" data-zh="+ 添加咨询">+ 상담 추가</span></button></div>
+  <div class="section-head"><span class="section-title" id="csTitle">제품인증 · 상담</span><button class="btn btn-med" onclick="openCertModal('consult')"><span data-ko="+ 상담 추가" data-zh="+ 添加咨询">+ 상담 추가</span></button></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certConsultTable">
     <thead><tr><th data-ko="순번" data-zh="序号">순번</th><th data-ko="업체명" data-zh="企业名称" onclick="handleSort('certCons','client')">업체명</th><th data-ko="인증종류" data-zh="认证种类">인증종류</th><th data-ko="담당자" data-zh="负责人" onclick="handleSort('certCons','manager')">담당자</th><th data-ko="상담일" data-zh="咨询日期" onclick="handleSort('certCons','date')">상담일</th><th data-ko="진행상태" data-zh="进行状态">진행상태</th><th data-ko="견적발송일" data-zh="报价日期">견적발송일</th><th data-ko="상담내용/비고" data-zh="咨询内容/备注">상담내용/비고</th><th data-ko="관리" data-zh="管理">관리</th></tr></thead><tbody></tbody>
   </table></div></div></div>
@@ -413,7 +413,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-medDone">
-  <div class="section-head"><span class="section-title">의료기기팀 · 완료대장</span></div>
+  <div class="section-head"><span class="section-title">의료기기 · 완료대장</span></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="medDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>업무유형</th><th>제품명</th>
@@ -423,7 +423,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-certDone">
-  <div class="section-head"><span class="section-title">제품환경인증팀 · 완료대장</span></div>
+  <div class="section-head"><span class="section-title">제품인증 · 완료대장</span></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>인증종류</th><th>품목명</th>
@@ -500,7 +500,7 @@ input[type=date]{color-scheme:dark}
 
 <div class="modal-overlay" id="modal-task"><div class="modal-wrapper"><div class="modal" style="max-width:560px"><div class="modal-header"><span class="modal-title" id="taskModalTitle">업무 작성</span><button class="modal-close" onclick="closeModal('task')">×</button></div><div class="modal-body"><div class="form-grid">
   <input type="hidden" id="task-type-hidden" value="order">
-  <div class="form-group"><label class="form-label" data-ko="소속 팀 (수신)" data-zh="所属团队 (接收)">소속 팀 (수신)</label><select class="form-select" id="task-team" onchange="updateTaskToOptions(this.value)"><option value="의료기기팀" data-ko="의료기기팀" data-zh="医疗器械组">의료기기팀</option><option value="제품환경인증팀" data-ko="제품환경인증팀" data-zh="环境认证组">제품환경인증팀</option><option value="공통" data-ko="공통" data-zh="共同">공통</option></select></div>
+  <div class="form-group"><label class="form-label" data-ko="소속 팀 (수신)" data-zh="所属团队 (接收)">소속 팀 (수신)</label><select class="form-select" id="task-team" onchange="updateTaskToOptions(this.value)"><option value="의료기기팀" data-ko="의료기기" data-zh="医疗器械组">의료기기</option><option value="제품환경인증팀" data-ko="제품인증" data-zh="环境认证组">제품인증</option><option value="공통" data-ko="공통" data-zh="共同">공통</option></select></div>
   <div class="form-group"><label class="form-label" data-ko="담당자 (수신)" data-zh="负责人 (接收)">담당자 (수신)</label><select class="form-select" id="task-to"><option value="">선택</option></select></div>
   <div class="form-group full"><label class="form-label" style="color:var(--med)" data-ko="연관 프로젝트 (선택)" data-zh="关联项目 (选填)">연관 프로젝트 (선택)</label><select class="form-select" id="task-project"><option value="">관련 업체 선택 (없음)</option></select></div>
   <div class="form-group"><label class="form-label" data-ko="우선순위" data-zh="优先级">우선순위</label><select class="form-select" id="task-priority"><option value="긴급" data-ko="🔴 긴급" data-zh="🔴 紧急">🔴 긴급</option><option value="일반" data-ko="🟡 일반" data-zh="🟡 普通" selected>🟡 일반</option><option value="낮음" data-ko="🟢 낮음" data-zh="🟢 较低">🟢 낮음</option></select></div>

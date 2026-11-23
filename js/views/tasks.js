@@ -19,6 +19,8 @@ const ST = {
 };
 const isClosed = t => t.status === '작업수행완료' || t.status === '수신자미처리';   // 종결 건
 const isOpen   = t => t.status === '지시' || t.status === '확인' || t.status === '반려';   // 수신자가 처리해야 하는 상태
+const TEAM_TXT = { '의료기기팀': '의료기기', '제품환경인증팀': '제품인증' };   // 화면 표시명 (DB 값은 그대로)
+const isNotice = t => /^\s*\[통지\]/.test(t.content || '');   // 내용 첫 줄 [통지] 머리말 = 통지 건 (수신자 확인 1회로 완료)
 
 // 내가 할 수 있는 처리 (서버 함수의 규칙과 동일 — 최종 판단은 서버가 함)
 function perms(t, me) {
@@ -129,6 +131,7 @@ export function renderTasks() {
         const hist    = t.history || [];
         const lastRej = [...hist].reverse().find(h => h.action === '반려');
         const lastMiss = t.status === '수신자미처리' ? [...hist].reverse().find(h => h.action === '수신자미처리') : null;
+        const recv    = [...hist].reverse().find(h => h.action === '확인' || h.action === '통지확인');   // 수신확인 일시 (이력에서 조회)
 
         const histBody = hist.map(h => `${fmtDt(h.at)} · ${escAll(h.actor_name)} · <b>${escAll(h.action)}</b>` +
             `${h.from_status && h.to_status && h.from_status !== h.to_status ? ` (${escAll(h.from_status)}→${escAll(h.to_status)})` : ''}` +
@@ -143,7 +146,7 @@ export function renderTasks() {
             : '';
         const btn = 'style="padding:2px 9px;font-size:11px"';
 
-        return `<div class="card" style="margin-bottom:8px;border-left:4px solid ${isDone ? 'var(--border)' : pc};opacity:${isDone ? 0.78 : 1}">
+        return `<div class="card" data-tid="${t.id}" style="margin-bottom:8px;border-left:4px solid ${isDone ? 'var(--border)' : pc};opacity:${isDone ? 0.78 : 1}">
             <div style="padding:8px 14px">
                 <div style="display:flex;align-items:center;gap:10px">
                     <div style="flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escAll(t.content)}">
@@ -152,7 +155,7 @@ export function renderTasks() {
                     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
                         <span style="font-size:11px;font-weight:700;color:${pc}">${PLABEL[t.priority] || escAll(t.priority)}</span>
                         <span class="badge ${isOrder ? 'badge-cert' : 'badge-med'}" style="font-size:10px">${isOrder ? '📋 업무지시' : '🤝 협조요청'}</span>
-                        <span class="badge badge-gray" style="font-size:10px">${escAll(t.team || '공통')}</span>
+                        <span class="badge badge-gray" style="font-size:10px">${escAll(TEAM_TXT[t.team] || t.team || '공통')}</span>
                         <span class="badge ${st.cls}" style="font-size:10px">${st.label}</span>
                     </div>
                 </div>
@@ -166,10 +169,13 @@ export function renderTasks() {
                 ${t.status === '반려' && lastRej ? `<div style="font-size:11px;padding:5px 10px;margin-top:5px;background:var(--danger-light);border-radius:6px;color:var(--danger)">
                     ↩ 반려 (${fmtDt(lastRej.at).slice(0, 10)}): ${escAll(lastRej.note)}
                 </div>` : ''}
+                ${recv ? `<div style="font-size:11px;color:var(--text3);margin-top:3px">📥 수신확인: ${fmtDt(recv.at)}</div>` : ''}
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px">
                     <span style="font-size:11px;color:var(--text3)">${escAll(t.from)} | 지시일: ${t.date || '-'}${dueTxt}</span>
                     <span style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                        ${p.ack     ? `<button class="btn btn-cert btn-sm" ${btn} onclick="ackTask('${t.id}')">확인</button>` : ''}
+                        ${p.ack     ? (isNotice(t)
+                            ? `<button class="btn btn-cert btn-sm" ${btn} onclick="ackNotice('${t.id}')">확인</button>`
+                            : `<button class="btn btn-cert btn-sm" ${btn} onclick="ackTask('${t.id}')">수신확인</button>`) : ''}
                         ${p.report  ? `<button class="btn btn-cert btn-sm" ${btn} onclick="openTaskComplete('${t.id}')">처리완료 보고</button>` : ''}
                         ${p.approve ? `<button class="btn btn-cert btn-sm" ${btn} onclick="approveTask('${t.id}')">작업수행완료(승인)</button>` : ''}
                         ${p.reject  ? `<button class="btn btn-sm" style="padding:2px 9px;font-size:11px;border-color:var(--warn);color:var(--warn)" onclick="rejectTask('${t.id}')">↩ 반려</button>` : ''}
@@ -289,7 +295,14 @@ async function run(fn) {
     try { await reloadAndRender(); } catch (e) { console.error('목록 갱신 실패:', e); }
 }
 
-export const ackTask = id => run(() => woTransition(id, '확인'));
+export const ackTask   = id => run(() => woTransition(id, '확인'));
+export const ackNotice = id => run(() => woTransition(id, '통지확인'));   // 통지: 확인 1회로 작업수행완료
+
+// 수/발신 카드 더블클릭 → 업무지시서 화면으로 이동 후 해당 카드로 스크롤
+export function openTaskFromDash(id) {
+    nav('tasks');
+    setTimeout(() => document.querySelector(`[data-tid="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+}
 
 export function approveTask(id) {
     if (!confirm('작업수행완료로 승인하시겠습니까?')) return;
@@ -379,6 +392,8 @@ window.openTaskComplete    = openTaskComplete;
 window.deleteTask          = deleteTask;
 window.rejectTask          = rejectTask;
 window.ackTask             = ackTask;
+window.ackNotice           = ackNotice;
+window.openTaskFromDash    = openTaskFromDash;
 window.approveTask         = approveTask;
 window.updateTaskBadge     = updateTaskBadge;
 window.markMissedTask      = markMissedTask;
