@@ -380,3 +380,25 @@ export async function saveDataChecks(rows) {
     const { error } = await client.from('data_checks').upsert(rows);
     if (error) throw error;
 }
+
+// ── 알림 (notifications: 미확인 조회·확인 처리·실시간 구독) ──
+export async function loadNotifications(me) {
+    const client = initSb(); if (!client) return [];
+    const { data, error } = await client.from('notifications').select('*')
+        .eq('recipient', me).is('acknowledged_at', null).order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+}
+export async function ackNotification(id) {
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = await client.from('notifications').update({ acknowledged_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+}
+export function subscribeNotifications(me, onInsert) {   // 반환: 구독 해제 함수
+    const client = initSb(); if (!client) return () => {};
+    const ch = client.channel('notif-' + Date.now())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient=eq.${me}` },
+            p => onInsert(p.new))
+        .subscribe();
+    return () => client.removeChannel(ch);
+}

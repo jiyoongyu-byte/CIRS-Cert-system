@@ -8,6 +8,7 @@ import { tt } from './core/utils.js';
 import * as rates from './core/rates.js';
 import * as staffMod from './core/staff.js';   // 구성원 명단 (staff 테이블)
 import { showDataChecks } from './components/check-modal.js';   // 담당자 데이터 확인 팝업
+import { startNotifyPanel, stopNotifyPanel } from './components/notify-panel.js';   // 우측 알림 패널
 window._rates = rates;   // utils.getRates()가 참조
 
 const SUPER_ADMIN  = '지윤규';
@@ -353,11 +354,13 @@ async function _enterApp(user) {
     nav('dashboard');
     window.updateTaskBadge?.();   // 업무지시서 처리 대기 배지
     showDataChecks(user);         // 담당 품목 데이터 확인 팝업 (대기하지 않음)
+    startNotifyPanel(user);       // 우측 알림 패널·🔔 배지 (대기하지 않음)
 }
 
 export async function doLogout() {
     stopAutoLogout(); // 타이머 및 이벤트 리스너 정리
     window.closeTaskAlert?.();   // 열려 있는 업무지시서 팝업 정리
+    stopNotifyPanel();           // 알림 패널·실시간 구독 정리
     _uid = null;
     try { await authSignOut(); } catch (_) {}
     getState().tasks = [];   // 다음 사용자에게 이전 사용자의 지시서가 남지 않도록
