@@ -1,5 +1,5 @@
 // js/core/api.js — Supabase 통신 전담 (기존 테이블 구조 유지)
-// 테이블: med_records, cert_records, revenue_plan, app_settings
+// 테이블: med_records, cert_records, revenue_plan (로그인은 Supabase Auth)
 
 const SUPABASE_URL = 'https://dbbpyrrxgpphfdqvpsva.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRiYnB5cnJ4Z3BwaGZkcXZwc3ZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNjU2MTgsImV4cCI6MjA5NTk0MTYxOH0.R3SGiIuHsvlJC293141oSmbbV47nkrEitDVBMBFkdbg';
@@ -124,34 +124,6 @@ export async function saveRevenueState(state) {
     } catch (e) { console.error('saveRevenueState 오류:', e); }
 }
 
-// ── app_settings (개인별 비밀번호) ────────────────────────────────
-export async function loadPw(state, userName) {
-    const client = initSb(); if (!client) return;
-    try {
-        const { data, error } = await client
-            .from('app_settings').select('pw').eq('id', userName).single();
-        if (!error && data?.pw) state.pw = data.pw;
-        else state.pw = 'cirs2026!';
-    } catch (e) { state.pw = 'cirs2026!'; }
-}
-
-export async function savePw(newPw, userName) {
-    const client = initSb(); if (!client) return;
-    try {
-        await client.from('app_settings').upsert({
-            id: userName, pw: newPw, updated_at: new Date().toISOString(),
-        });
-    } catch (e) { console.error('savePw 오류:', e); }
-}
-
-export async function resetPw(targetUser) {
-    const client = initSb(); if (!client) return;
-    try {
-        await client.from('app_settings').upsert({
-            id: targetUser, pw: 'cirs2026!', updated_at: new Date().toISOString(),
-        });
-    } catch (e) { console.error('resetPw 오류:', e); }
-}
 
 // ── 상담 보관/복원 (보관 컬럼만 갱신 — 기존 상담상태 등 다른 값은 유지) ──
 export async function setArchived(table, id, archived, reason) {

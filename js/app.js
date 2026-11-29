@@ -2,13 +2,14 @@
 
 import { setCurrentUser, setCurrentYear, setCurrentView, getCurrentYear, getCurrentUser,
          loadFromSupabase, saveState, getState, ensureRevYear } from './core/store.js';
-import { initSb, resetPw, authSignIn, authSignOut, authGetSession, authVerifyPassword,
+import { initSb, authSignIn, authSignOut, authGetSession, authVerifyPassword,
          authChangePassword, loadMyAccount } from './core/api.js';
 import { tt } from './core/utils.js';
 import * as rates from './core/rates.js';
 import * as staffMod from './core/staff.js';   // 구성원 명단 (staff 테이블)
 import { showDataChecks } from './components/check-modal.js';   // 담당자 데이터 확인 팝업
 import { startNotifyPanel, stopNotifyPanel } from './components/notify-panel.js';   // 우측 알림 패널
+import { showHandover } from './components/handover-modal.js';   // 퇴사·전출자 업무 이관 팝업 (지윤규)
 window._rates = rates;   // utils.getRates()가 참조
 
 const SUPER_ADMIN  = '지윤규';
@@ -355,6 +356,7 @@ async function _enterApp(user) {
     window.updateTaskBadge?.();   // 업무지시서 처리 대기 배지
     showDataChecks(user);         // 담당 품목 데이터 확인 팝업 (대기하지 않음)
     startNotifyPanel(user);       // 우측 알림 패널·🔔 배지 (대기하지 않음)
+    showHandover(user);           // 퇴사·전출자 남은 업무 이관 팝업 (지윤규만, 대기하지 않음)
 }
 
 export async function doLogout() {
@@ -474,17 +476,6 @@ export async function changePw() {
     catch (e) { if (msg) msg.textContent = '변경 실패: ' + (e?.message || e); return; }
     if (msg) { msg.style.color = 'var(--success)'; msg.textContent = '✅ 변경되었습니다.'; }
     setTimeout(() => window.closeModal?.('settings'), 1200);
-}
-
-// SUPER_ADMIN 전용: 타인 비번 초기화
-export async function resetUserPw(targetUser) {
-    if (getCurrentUser() !== SUPER_ADMIN) {
-        alert('권한이 없습니다.');
-        return;
-    }
-    if (!confirm(`${targetUser}의 비밀번호를 초기화(cirs2026!)하시겠습니까?`)) return;
-    await resetPw(targetUser);
-    alert(`✅ ${targetUser} 비밀번호가 초기화되었습니다.`);
 }
 
 // ── 데이터 내보내기 ───────────────────────────────────────────────
@@ -629,7 +620,6 @@ window.renderRateBox    = renderRateBox;
 window.changePw         = changePw;
 window._verifyPassword  = authVerifyPassword;   // 자격 관리 등 재확인용
 window.exportData       = exportData;
-window.resetUserPw      = resetUserPw;
 window.toggleLang       = toggleLang;
 window.renderView       = renderView;
 window.ADMIN_USERS      = ADMIN_USERS;

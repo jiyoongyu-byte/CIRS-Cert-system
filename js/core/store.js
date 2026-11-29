@@ -27,7 +27,6 @@ let state = {
     tasks: [],
     bottleneckReasons: {},
     strategy: {},          // { med: {...}, cert: {...} } — 3년 전략기획 데이터
-    pw: 'cirs2026!',
 };
 
 // qualData 작업용 복사본 (편집 시 사용)
