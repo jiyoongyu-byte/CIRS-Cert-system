@@ -533,7 +533,7 @@ export function nav(viewName, element = null) {
         certContract:'제품환경인증팀 · 계약업체', certConsult:'제품환경인증팀 · 상담',
         certDone:'제품환경인증팀 · 완료대장',
         strategy:'3년 전략기획 (2027~2029)', kpi:'KPI 현황', tasks:'업무지시서',
-        monthlyReport:'월간 실적보고',
+        monthlyReport:'월간 실적보고', mySchedule:'내 일정',
     };
     const tb = document.getElementById('topbarTitle');
     if (tb) tb.textContent = titles[viewName] || viewName;
@@ -564,6 +564,7 @@ export function renderView(v) {
     if (v === 'tasks'        && window.renderTasks)        window.renderTasks();
     if (v === 'orgchart')                                   staffMod.renderOrgChart();  // 조직도 (staff 테이블)
     if (v === 'monthlyReport' && window.renderMonthlyReport) window.renderMonthlyReport(); // 월간 실적보고
+    if (v === 'mySchedule'   && window.renderMySchedule)   window.renderMySchedule();   // 내 일정 (단계 흐름·기한 목록)
 }
 
 // ── 검색 필터: 현재 뷰 테이블 행 필터링 ──────────────────────────

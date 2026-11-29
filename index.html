@@ -192,6 +192,7 @@ input[type=date]{color-scheme:dark}
   <div class="sidebar-nav">
     <div class="nav-label" data-ko="대시보드" data-zh="仪表板">대시보드</div>
     <div class="nav-item active" onclick="nav('dashboard',this)"><span class="dot dot-all"></span><span data-ko="전체 현황" data-zh="总体概况">전체 현황</span></div>
+    <div class="nav-item" id="nav-item-mysched" onclick="nav('mySchedule',this)"><span class="dot dot-all"></span><span data-ko="내 일정" data-zh="我的日程">내 일정</span></div>
     <div class="nav-item" onclick="nav('orgchart',this)"><span class="dot dot-all"></span><span data-ko="조직도" data-zh="组织架构图">조직도</span></div>
     <div class="nav-label" data-ko="수입 계획" data-zh="收入计划">수입 계획</div>
     <div class="nav-item" onclick="nav('revenue',this)"><span class="dot dot-all"></span><span data-ko="수입계획 및 실적" data-zh="收入计划及业绩">수입계획 및 실적</span></div>
@@ -432,6 +433,7 @@ input[type=date]{color-scheme:dark}
   </table></div></div></div>
 </div>
 
+<div class="view" id="view-mySchedule"></div>
 <div class="view" id="view-tasks">
   <div class="section-head"><span class="section-title" id="tkTitle">업무지시서 및 협조요청</span><div><button class="btn btn-cert" onclick="openTaskModal('order')" id="taskOrderBtn"><span data-ko="📋 업무지시 작성" data-zh="📋 编写工作指示">📋 업무지시 작성</span></button> <button class="btn btn-med" onclick="openTaskModal('collab')"><span data-ko="🤝 협조요청 작성" data-zh="🤝 编写协助请求">🤝 협조요청 작성</span></button></div></div>
   <div style="display:flex;gap:10px;margin-bottom:20px;"><select class="form-select" id="taskSortSel" onchange="renderTasks()"><option value="date" data-ko="최신순" data-zh="最新排序">최신순</option><option value="name" data-ko="이름순" data-zh="姓名排序">이름순</option></select><select class="form-select" id="taskTypeFilter" onchange="renderTasks()"><option value="" data-ko="전체 유형" data-zh="全部类型">전체 유형</option><option value="order" data-ko="📋 업무지시" data-zh="📋 工作指示">📋 업무지시</option><option value="collab" data-ko="🤝 협조요청" data-zh="🤝 协助请求">🤝 협조요청</option></select><select class="form-select" id="taskPrioFilter" onchange="renderTasks()"><option value="" data-ko="전체 우선순위" data-zh="全部优先级">전체 우선순위</option><option value="긴급" data-ko="🔴 긴급" data-zh="🔴 紧急">🔴 긴급</option><option value="일반" data-ko="🟡 일반" data-zh="🟡 普通">🟡 일반</option><option value="낮음" data-ko="🟢 낮음" data-zh="🟢 较低">🟢 낮음</option></select><select class="form-select" id="taskStatusFilter" onchange="renderTasks()"><option value="" data-ko="전체 상태" data-zh="全部状态">전체 상태</option><option value="진행중" data-ko="진행중" data-zh="进行中">진행중</option><option value="완료" data-ko="완료" data-zh="已完成">완료</option></select></div>
@@ -569,6 +571,7 @@ input[type=date]{color-scheme:dark}
     <script type="module" src="./js/views/kpi.js"></script>
     <script type="module" src="./js/views/revenue.js"></script>
     <script type="module" src="./js/views/monthly-report.js"></script>
+    <script type="module" src="./js/views/my-schedule.js"></script>
 
   <!-- 로그인 전용 인라인 스크립트 (ES Module 로딩 전 즉시 실행) -->
   <script>

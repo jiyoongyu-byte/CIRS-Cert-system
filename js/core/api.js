@@ -402,3 +402,23 @@ export function subscribeNotifications(me, onInsert) {   // 반환: 구독 해�
         .subscribe();
     return () => client.removeChannel(ch);
 }
+
+// ── 단계 말풍선 (stage_bubbles: 품목별 진행 단계) ──
+export async function loadBubbles() {
+    const client = initSb(); if (!client) return [];
+    const { data, error } = await client.from('stage_bubbles').select('*').not('item_id', 'is', null).order('seq');
+    if (error) throw error;
+    return data || [];
+}
+export async function saveBubble(row) {   // id 있으면 수정, 없으면 추가
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = row.id
+        ? await client.from('stage_bubbles').update({ ...row, updated_at: new Date().toISOString() }).eq('id', row.id)
+        : await client.from('stage_bubbles').insert(row);
+    if (error) throw error;
+}
+export async function deleteBubble(id) {
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = await client.from('stage_bubbles').delete().eq('id', id);
+    if (error) throw error;
+}
