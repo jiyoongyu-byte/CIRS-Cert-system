@@ -1,9 +1,11 @@
 // js/views/my-schedule.js — '내 일정': 진행 중 계약 품목별 단계 말풍선 흐름 + 기한 순 목록
 
-import { loadDataCheckInputs, loadBubbles, saveBubble, deleteBubble, woCreate, woLinkBubble, loadWorkOrders } from '../core/api.js';
+import { loadDataCheckInputs, loadBubbles, saveBubble, deleteBubble, woCreate, woLinkBubble, loadWorkOrders, loadBubbleHw, saveBubbleHw, deleteBubbleHw } from '../core/api.js';
+import { MED_STAGES } from '../components/modal.js';   // 의료기기 업무유형별 기본 단계 (계약업체 진행 단계와 같은 목록)
 import { getState, getCurrentUser } from '../core/store.js';
 import { isClosed, installments, localToday } from '../core/schedule.js';
 import { sanitize, tt, toKRW, fmtM } from '../core/utils.js';
+import { expireOf } from './alerts.js';   // 인증 만료일 계산 (로그인 갱신 팝업과 같은 기준)
 
 const ADMIN = '지윤규', REP = '대표이사';
 const WO_OPEN = ['지시', '확인', '반려'];   // 수신자가 처리해야 하는 업무지시 상태
@@ -11,6 +13,9 @@ const COLLAB_ST = { '지시': '수락 대기', '확인': '수행 중', '처리�
 // 말풍선에 연결된 협조요청 표시 (🤝 받는 사람·상태)
 const collabTags = b => (getState().tasks || []).filter(t => t.type === 'collab' && t.bubbleId === b.id)
     .map(t => ` <span style="font-size:11px;opacity:.85">🤝${sanitize(t.to)}·${COLLAB_ST[t.status] || t.status}</span>`).join('');
+// 말풍선 숙제 진행 표시 (숙제 2/5)
+const hwOf = b => (data.hw || []).filter(h => h.bubble_id === b.id);
+const hwTag = b => { const hs = hwOf(b); return hs.length ? ` <span style="font-size:11px;opacity:.85">☑${tt('숙제', '作业')} ${hs.filter(h => h.done).length}/${hs.length}</span>` : ''; };
 let data = null, who = '';
 
 const addDays = (d, n) => {
@@ -27,8 +32,8 @@ export async function renderMySchedule() {
     else if (!who) who = '전체';
     root.innerHTML = `<div style="padding:20px;opacity:.7">${tt('불러오는 중…', '加载中…')}</div>`;
     try {
-        const [d, bubbles] = await Promise.all([loadDataCheckInputs(), loadBubbles()]);
-        data = { ...d, bubbles };
+        const [d, bubbles, hw] = await Promise.all([loadDataCheckInputs(), loadBubbles(), loadBubbleHw()]);
+        data = { ...d, bubbles, hw };
     } catch (e) {
         console.warn('내 일정 로드 실패', e);
         root.innerHTML = `<div style="padding:20px;color:var(--danger)">${tt('불러오기 실패', '加载失败')}: ${sanitize(e.message || String(e))}</div>`;
@@ -66,13 +71,20 @@ function draw() {
     const flows = list.map(({ it, rec }) => {
         const bs = data.bubbles.filter(b => b.item_id === it.id).sort((a, b) => a.seq - b.seq);
         const edit = canEdit(rec);
-        const pills = bs.map((b, i) => `<span ${edit ? `data-bub="${b.id}"` : ''} style="display:inline-block;border:2px solid ${pillColor(b, today)};border-radius:14px;padding:3px 10px;margin:3px 0;font-size:12px;${edit ? 'cursor:pointer' : ''}">
-              ${i + 1}. ${sanitize(b.stage_name)}${b.due_date ? ` <span style="opacity:.75">${fmtD(b.due_date)}</span>` : ''} <span style="opacity:.6">(${b.status})</span>${collabTags(b)}</span>`).join(' → ');
+        // 같은 순서의 병렬 단계는 한 묶음(위아래), 나머지는 단계마다 한 칸
+        const groups = [];
+        bs.forEach(b => { const g = b.track === '병렬' && groups.find(g => g.par && g.seq === b.seq); g ? g.list.push(b) : groups.push({ seq: b.seq, par: b.track === '병렬', list: [b] }); });
+        const pill = (b, n) => `<span ${edit ? `data-bub="${b.id}"` : ''} style="display:inline-block;border:2px solid ${pillColor(b, today)};border-radius:14px;padding:3px 10px;margin:3px 0;font-size:12px;${edit ? 'cursor:pointer' : ''}">
+              ${n}. ${sanitize(b.stage_name)}${b.due_date ? ` <span style="opacity:.75">${fmtD(b.due_date)}</span>` : ''} <span style="opacity:.6">(${b.status})</span>${hwTag(b)}${collabTags(b)}</span>`;
+        const pills = groups.map((g, i) => g.list.length > 1
+            ? `<span style="display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:middle;border-left:2px dashed var(--border2);padding-left:6px" title="${tt('병렬 진행', '并行')}">${g.list.map(b => pill(b, i + 1)).join('')}</span>`
+            : pill(g.list[0], i + 1)).join(' → ');
         return `<div style="padding:10px 0;border-top:1px solid var(--border)">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px;cursor:pointer" data-open="${it.id}">${sanitize(rec.client)} · ${sanitize(it.item_name || rec.product || rec.cert_type || '')}
               <span style="font-weight:400;opacity:.6">(${sanitize(rec.manager || '')})</span></div>
             <div>${pills || `<span style="font-size:12px;opacity:.5">${tt('등록된 단계 없음', '无阶段')}</span>`}
-              ${edit ? ` <button class="btn btn-sm" data-add="${it.id}" style="padding:2px 8px;font-size:11px">+ ${tt('단계', '阶段')}</button>` : ''}</div></div>`;
+              ${edit ? ` <button class="btn btn-sm" data-add="${it.id}" style="padding:2px 8px;font-size:11px">+ ${tt('단계', '阶段')}</button>
+                <button class="btn btn-sm" data-tpl="${it.id}" style="padding:2px 8px;font-size:11px">${tt('기본 단계', '默认阶段')}</button>` : ''}</div></div>`;
     }).join('');
 
     root.innerHTML = `<div class="section-head"><span class="section-title">${tt('내 일정', '我的日程')}</span><div>${picker}</div></div>
@@ -83,6 +95,7 @@ function draw() {
     root.querySelector('#ms-who')?.addEventListener('change', e => { who = e.target.value; draw(); });
     root.querySelectorAll('[data-bub]').forEach(x => x.onclick = () => editBubble(data.bubbles.find(b => b.id === x.dataset.bub)));
     root.querySelectorAll('[data-add]').forEach(x => x.onclick = () => editBubble(null, x.dataset.add));
+    root.querySelectorAll('[data-tpl]').forEach(x => x.onclick = () => loadDefaultStages(x.dataset.tpl));
     root.querySelectorAll('[data-open]').forEach(x => x.onclick = () => openItem(x.dataset.open));
     root.querySelectorAll('[data-wo]').forEach(x => x.onclick = () => window.nav?.('tasks', document.getElementById('nav-item-tasks')));
 }
@@ -105,6 +118,18 @@ function collectEvents(list, today, person) {
         if (t.due && WO_OPEN.includes(t.status) && (person === '전체' || t.to === person))
             ev.push({ date: t.due, label: `${t.from} → ${t.to}: ${String(t.content || '').split('\n')[0]}`, tag: tt('업무지시', '工作指示'), wo: true });
     }
+    // 인증 갱신 상담 시점 = 만료 9개월 전 (만료일 없으면 발급일+갱신주기, 로그인 갱신 팝업과 같은 기준). 갱신 상담 등록 전 건만
+    const s = getState();
+    for (const [team, rows] of [['med', s.med], ['cert', s.cert]])
+        for (const r of rows || []) {
+            if (r.recordType !== 'contract' || r.status === '취소' || r.renewConsulted) continue;
+            if (person !== '전체' && r.manager !== person) continue;
+            const exp = expireOf(r);
+            if (!exp || exp < '2000') continue;   // 잘못 입력된 만료일(예: 0001-01-01) 제외
+            const x = new Date(exp + 'T00:00:00'); x.setMonth(x.getMonth() - 9);
+            const d = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+            ev.push({ date: d, label: `${r.client} — ${tt('갱신 상담 시점', '续期咨询时点')} (${tt('만료', '到期')} ${exp})`, tag: tt('갱신', '续期'), renew: { team, id: r.id } });
+        }
     return ev.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -119,7 +144,9 @@ function agenda(list, today) {
         [tt('이후 3개월', '之后3个月'), e => !e.paid && e.date > monthEnd && e.date > addDays(today, 6) && e.date <= addDays(today, 90)],
         [tt('최근 입금 (30일)', '最近到账（30天）'), e => e.paid, 'var(--success)'],
     ];
-    const row = (e, color) => `<div style="display:flex;gap:10px;padding:5px 0;font-size:12px;cursor:pointer" ${e.wo ? 'data-wo="1"' : `data-open="${e.item}"`}>
+    // 갱신 줄: 누르면 기존 '상담 등록'(갱신 상담 입력 창 → 저장 시 등록 표시)과 같은 동작, 대표이사는 보기만
+    const renewAttr = e => getCurrentUser() === REP ? '' : `onclick="window.renewConsult?.('${e.renew.team}','${e.renew.id}')" title="${tt('눌러서 갱신 상담 등록', '点击登记续期咨询')}"`;
+    const row = (e, color) => `<div style="display:flex;gap:10px;padding:5px 0;font-size:12px;cursor:pointer" ${e.wo ? 'data-wo="1"' : e.renew ? renewAttr(e) : `data-open="${e.item}"`}>
         <span style="min-width:44px;color:${color || 'var(--text2)'}">${fmtD(e.date)}</span>
         <span class="badge badge-gray" style="font-size:10px">${e.tag}</span>
         <span>${e.wo ? e.label.replace(/</g, '&lt;').replace(/>/g, '&gt;') : sanitize(e.label)}</span></div>`;   // 업무지시 본문은 저장 시 이미 정화됨(업무지시서 화면과 동일 처리)
@@ -153,13 +180,45 @@ function editBubble(b, itemId) {
         <div class="form-group"><label class="form-label">${tt('기한', '期限')}</label><input class="form-input" type="date" id="bb-due" value="${b?.due_date || ''}"></div>
         <div class="form-group"><label class="form-label">${tt('상태', '状态')}</label><select class="form-select" id="bb-status">${['대기', '진행', '완료'].map(s => `<option ${s === (b?.status || '대기') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="form-group"><label class="form-label">${tt('순서', '顺序')}</label><input class="form-input" type="number" min="1" id="bb-seq" value="${b?.seq || nextSeq}"></div>
+        <div class="form-group"><label class="form-label">${tt('진행 방식', '进行方式')}</label><select class="form-select" id="bb-track">${['순차', '병렬'].map(s => `<option ${s === (b?.track || '순차') ? 'selected' : ''}>${s}</option>`).join('')}</select>
+          <div style="font-size:11px;opacity:.6;margin-top:2px">${tt('병렬: 같은 순서의 병렬 단계와 위아래로 묶어 표시', '并行：与同顺序的并行阶段上下并列显示')}</div></div>
+        ${b ? `<div class="form-group full"><label class="form-label">${tt('숙제', '作业')}</label><div id="bb-hw"></div>
+          <div style="display:flex;gap:6px;margin-top:6px"><input class="form-input" id="bb-hw-new" placeholder="${tt('숙제 내용', '作业内容')}"><button class="btn btn-sm" data-hw-add style="white-space:nowrap">${tt('추가', '添加')}</button></div></div>` : ''}
       </div><div id="bb-msg" style="color:var(--danger);font-size:12px;margin-top:8px"></div></div>
       <div class="modal-footer">${b ? `<button class="btn" data-del style="margin-right:auto;color:var(--danger)">${tt('삭제', '删除')}</button>
         <button class="btn" data-collab>🤝 ${tt('협조 요청', '协助请求')}</button>` : ''}
         <button class="btn" data-x>${tt('취소', '取消')}</button><button class="btn btn-primary" data-save>${tt('저장', '保存')}</button></div></div></div>`;
     document.body.appendChild(o);
     const msg = o.querySelector('#bb-msg');
-    o.querySelectorAll('[data-x]').forEach(x => x.onclick = () => o.remove());
+    let hwChanged = false;   // 숙제는 누를 때마다 바로 저장 → 창 닫을 때 흐름의 '숙제 n/m' 갱신
+    const close = () => { o.remove(); if (hwChanged) draw(); };
+    o.querySelectorAll('[data-x]').forEach(x => x.onclick = close);
+    // 숙제 목록: 체크·삭제·추가 (project_items, bubble_id로 연결)
+    const hwBox = o.querySelector('#bb-hw');
+    const hwRun = async fn => {
+        try { await fn(); data.hw = await loadBubbleHw(); hwChanged = true; drawHw(); }
+        catch (e) { console.warn('숙제 저장 실패', e); msg.textContent = tt('숙제 저장 실패: ', '作业保存失败: ') + (e.message || e); }
+    };
+    function drawHw() {
+        if (!hwBox) return;
+        const hs = hwOf(b);
+        hwBox.innerHTML = hs.map(h => `<div style="display:flex;align-items:center;gap:6px;font-size:13px;padding:2px 0">
+            <input type="checkbox" data-hw-chk="${h.id}" ${h.done ? 'checked' : ''}><span style="flex:1;${h.done ? 'text-decoration:line-through;opacity:.6' : ''}">${sanitize(h.content)}</span>
+            <button class="btn btn-sm" data-hw-del="${h.id}" style="padding:0 6px;color:var(--danger)">×</button></div>`).join('')
+            || `<div style="font-size:12px;opacity:.5">${tt('등록된 숙제 없음', '无作业')}</div>`;
+        hwBox.querySelectorAll('[data-hw-chk]').forEach(x => x.onchange = () => hwRun(() => saveBubbleHw({ id: x.dataset.hwChk, done: x.checked })));
+        hwBox.querySelectorAll('[data-hw-del]').forEach(x => x.onclick = () => confirm(tt('이 숙제를 삭제하시겠습니까?', '确定删除此作业？')) && hwRun(() => deleteBubbleHw(x.dataset.hwDel)));
+    }
+    drawHw();
+    o.querySelector('[data-hw-add]')?.addEventListener('click', () => {
+        const inp = o.querySelector('#bb-hw-new'), content = inp.value.trim();
+        if (!content) return;
+        hwRun(async () => {
+            await saveBubbleHw({ record_table: it.team === 'med' ? 'med_records' : 'cert_records', record_id: it.record_id, kind: '진행',
+                content, assignee: b.owner || rec.manager || '', bubble_id: b.id, created_by: getCurrentUser() });
+            inp.value = '';
+        });
+    });
     o.querySelector('[data-save]').onclick = async () => {
         const name = o.querySelector('#bb-name').value.trim();
         if (!name) { msg.textContent = tt('단계명을 입력해 주세요.', '请输入阶段名称。'); return; }
@@ -167,17 +226,36 @@ function editBubble(b, itemId) {
             item_id: it.id, record_table: it.team === 'med' ? 'med_records' : 'cert_records', record_id: it.record_id,
             stage_name: name, owner: o.querySelector('#bb-owner').value.trim(), status: o.querySelector('#bb-status').value,
             due_date: o.querySelector('#bb-due').value || null, seq: Number(o.querySelector('#bb-seq').value) || nextSeq,
+            track: o.querySelector('#bb-track').value,
         };
         if (b) row.id = b.id; else row.created_by = getCurrentUser();
         try { await saveBubble(row); o.remove(); renderMySchedule(); }
         catch (e) { console.warn('단계 저장 실패', e); msg.textContent = tt('저장 실패: ', '保存失败: ') + (e.message || e); }
     };
-    o.querySelector('[data-collab]')?.addEventListener('click', () => { o.remove(); collabForm(b, it, rec); });
+    o.querySelector('[data-collab]')?.addEventListener('click', () => { close(); collabForm(b, it, rec); });
     o.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(tt('이 단계를 삭제하시겠습니까?', '确定删除此阶段？'))) return;
         try { await deleteBubble(b.id); o.remove(); renderMySchedule(); }
         catch (e) { console.warn('단계 삭제 실패', e); msg.textContent = tt('삭제 실패: ', '删除失败: ') + (e.message || e); }
     });
+}
+
+// 기본 단계 불러오기: 의료기기는 업무유형별(MED_STAGES), 인증은 계약업체 '진행 단계' 목록(인증 종류 공통) → 기존 단계 뒤에 순차로 추가
+async function loadDefaultStages(itemId) {
+    const it = data.items.find(x => x.id === itemId);
+    const rec = data.records[`${it.team}:${it.record_id}`];
+    const biz = it.team === 'med' ? (getState().med || []).find(r => r.id === it.record_id)?.biztype : '';
+    const stages = it.team === 'med' ? (MED_STAGES[biz] || [])
+        : Array.from(document.querySelectorAll('#c-stage option')).map(x => x.value).filter(Boolean);
+    if (!stages.length) { alert(tt('업무 유형이 지정되지 않아 기본 단계를 불러올 수 없습니다.\n계약업체 [수정]에서 업무 유형을 먼저 지정하세요.', '未指定业务类型，无法加载默认阶段。')); return; }
+    if (!confirm(`${tt('다음 단계를 추가합니다', '将添加以下阶段')} (${it.team === 'med' ? biz : tt('인증', '认证')}):\n\n${stages.map((s, i) => `${i + 1}. ${s}`).join('\n')}`)) return;
+    const start = Math.max(0, ...data.bubbles.filter(x => x.item_id === it.id).map(x => x.seq));
+    try {
+        for (const [i, s] of stages.entries())
+            await saveBubble({ item_id: it.id, record_table: it.team === 'med' ? 'med_records' : 'cert_records', record_id: it.record_id,
+                stage_name: s, owner: rec.manager || '', status: '대기', seq: start + i + 1, track: '순차', created_by: getCurrentUser() });
+    } catch (e) { console.warn('기본 단계 추가 실패', e); alert(tt('기본 단계 추가 실패: ', '默认阶段添加失败: ') + (e.message || e)); }
+    renderMySchedule();
 }
 
 // 단계 말풍선에서 협조요청 작성 → 기존 협조요청(업무지시서) 생성 후 말풍선에 연결
@@ -238,7 +316,7 @@ export async function renderDashSchedCards() {
     el.innerHTML = `<div class="stat-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
         ${card(tt('이번 주 기한', '本周期限'), `${week}${tt('건', '件')}`, person === '전체' ? tt('전체', '全部') : sanitize(person), 'var(--warn)')}
         ${card(tt('이번 달 입금 예정', '本月预计到账'), fmtM(bal.reduce((s, e) => s + e.krw, 0)), `${bal.length}${tt('건 · 원화 환산', '件 · 折合韩元')}`, 'var(--med)')}
-        ${card(tt('지연 건', '逾期'), `${late}${tt('건', '件')}`, tt('기한 지난 단계·업무지시·잔금', '逾期的阶段·指示·尾款'), late ? 'var(--danger)' : 'var(--text1)')}</div>`;
+        ${card(tt('지연 건', '逾期'), `${late}${tt('건', '件')}`, tt('기한 지난 단계·업무지시·잔금·갱신 상담', '逾期的阶段·指示·尾款·续期咨询'), late ? 'var(--danger)' : 'var(--text1)')}</div>`;
     el.querySelectorAll('[data-go-sched]').forEach(x => x.onclick = () => window.nav?.('mySchedule', document.getElementById('nav-item-mysched')));
 }
 

@@ -115,6 +115,34 @@ export function isPaid(r, i) {
     return (r.billingPaid || [])[i] === true && (!d || d <= new Date().toLocaleDateString('sv-SE'));
 }
 
+// ── 지출 내역 (정산 공통): 고정 3칸 + 기타 행. 금액은 원화, 지출일 없으면 기준일(계약일) ──
+// 종류는 '비용' / '본사정산' 두 가지 (옛 '정산'은 본사정산으로 읽음)
+export function expenseItems(r, baseDate = '') {
+    const fixed = [['품목심사비', r.expAudit, r.expAuditDate], ['제품시험비', r.expTest, r.expTestDate], ['출장비', r.expTrip, r.expTripDate]]
+        .map(([label, amt, d]) => ({ label, kind: '비용', amount: Number(amt || 0), date: d || baseDate, undated: !d }));
+    const extra = (r.expExtra || []).map(x => {
+        const hq = x.kind === '본사정산' || x.kind === '정산';
+        return { label: x.label || (hq ? '본사 정산' : '기타'), kind: hq ? '본사정산' : '비용',
+                 amount: Number(x.amount || 0), date: x.date || baseDate, undated: !x.date };
+    });
+    return [...fixed, ...extra].filter(e => e.amount);
+}
+
+// ── 실 수익 (공통 기준): 입금 확인 수입 − 지출. y년 날짜이면서 오늘까지인 것만 ──
+export function profitOf(rows, y) {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const inY = d => !!d && d <= today && d.slice(0, 4) === String(y);
+    let income = 0, expense = 0;
+    rows.filter(r => r.recordType === 'contract').forEach(r => {
+        (r.billing || []).forEach((v, i) => {
+            const d = (r.billingDates || [])[i] || '';
+            if (Number(v) && isPaid(r, i) && inY(d)) income += toKRW(Number(v), (r.billingCurrencies || [])[i] || 'KRW', d);
+        });
+        expenseItems(r, r.startdate || r.contractdate || '').forEach(e => { if (inY(e.date)) expense += e.amount; });
+    });
+    return { income, expense, profit: income - expense };
+}
+
 // ── getBilledActual (팀별 분기 수입 실적 계산) ────────────────────
 export function getBilledActual(teamRows, y) {
     const qs = { q1:0, q2:0, q3:0, q4:0 };

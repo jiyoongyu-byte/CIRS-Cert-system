@@ -39,8 +39,6 @@ export async function saveMedRecord(record) {
             quote_file: record.quoteFile || '',
             exp_audit: record.expAudit || 0, exp_test: record.expTest || 0,
             exp_trip: record.expTrip || 0, exp_extra: record.expExtra || [],
-            ref_audit: record.refAudit || 0, ref_fee: record.refFee || 0,
-            ref_memo: record.refMemo || '', ref_extra: record.refExtra || [],
             // 비용 지출일 · 상담 보고 항목 (월간 실적보고용)
             exp_audit_date: record.expAuditDate || null, exp_test_date: record.expTestDate || null,
             exp_trip_date:  record.expTripDate  || null,
@@ -86,8 +84,6 @@ export async function saveCertRecord(record) {
             etc_memo: record.etcMemo || '',
             exp_audit: record.expAudit || 0, exp_test: record.expTest || 0,
             exp_trip: record.expTrip || 0, exp_extra: record.expExtra || [],
-            ref_audit: record.refAudit || 0, ref_fee: record.refFee || 0,
-            ref_memo: record.refMemo || '', ref_extra: record.refExtra || [],
             // 비용 지출일 · 상담 보고 항목 (월간 실적보고용)
             exp_audit_date: record.expAuditDate || null, exp_test_date: record.expTestDate || null,
             exp_trip_date:  record.expTripDate  || null,
@@ -198,8 +194,6 @@ export async function loadAllData(state) {
             quoteFile: r.quote_file || '', q: r.q || 1,
             expAudit: Number(r.exp_audit || 0), expTest: Number(r.exp_test || 0),
             expTrip:  Number(r.exp_trip  || 0), expExtra: r.exp_extra || [],
-            refAudit: Number(r.ref_audit || 0), refFee: Number(r.ref_fee || 0),
-            refMemo:  r.ref_memo || '', refExtra: r.ref_extra || [],
             archived: !!r.archived, archiveReason: r.archive_reason || '', archivedAt: r.archived_at || '',
             expAuditDate: r.exp_audit_date || '', expTestDate: r.exp_test_date || '', expTripDate: r.exp_trip_date || '',
             location: r.location || '', winProb: r.win_prob || '',
@@ -229,8 +223,6 @@ export async function loadAllData(state) {
             etcMemo: r.etc_memo || '', q: r.q || 1,
             expAudit: Number(r.exp_audit || 0), expTest: Number(r.exp_test || 0),
             expTrip:  Number(r.exp_trip  || 0), expExtra: r.exp_extra || [],
-            refAudit: Number(r.ref_audit || 0), refFee: Number(r.ref_fee || 0),
-            refMemo:  r.ref_memo || '', refExtra: r.ref_extra || [],
             archived: !!r.archived, archiveReason: r.archive_reason || '', archivedAt: r.archived_at || '',
             expAuditDate: r.exp_audit_date || '', expTestDate: r.exp_test_date || '', expTripDate: r.exp_trip_date || '',
             location: r.location || '', winProb: r.win_prob || '',
@@ -342,8 +334,8 @@ export async function loadDataCheckInputs() {
     const client = initSb(); if (!client) return null;
     const [i, m, c, d] = await Promise.all([
         client.from('contract_items').select('*'),
-        client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived,first_contract_date'),
-        client.from('cert_records').select('id,client,manager,cert_type,stage,issue_date,archived'),
+        client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived,first_contract_date,amount,amount_currency,start_date,exp_audit,exp_test,exp_trip,exp_extra'),
+        client.from('cert_records').select('id,client,manager,cert_type,stage,issue_date,archived,amount,amount_currency,contract_date,exp_audit,exp_test,exp_trip,exp_extra'),
         client.from('data_checks').select('*'),
     ]);
     const err = i.error || m.error || c.error || d.error;
@@ -398,5 +390,24 @@ export async function saveBubble(row) {   // id 있으면 수정, 없으면 추�
 export async function deleteBubble(id) {
     const client = initSb(); if (!client) throw new Error('DB 연결 실패');
     const { error } = await client.from('stage_bubbles').delete().eq('id', id);
+    if (error) throw error;
+}
+// ── 말풍선 숙제 (project_items 중 bubble_id 있는 행) ──
+export async function loadBubbleHw() {
+    const client = initSb(); if (!client) return [];
+    const { data, error } = await client.from('project_items').select('*').not('bubble_id', 'is', null).order('created_at');
+    if (error) throw error;
+    return data || [];
+}
+export async function saveBubbleHw(row) {   // id 있으면 수정, 없으면 추가
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = row.id
+        ? await client.from('project_items').update({ ...row, updated_at: new Date().toISOString() }).eq('id', row.id)
+        : await client.from('project_items').insert(row);
+    if (error) throw error;
+}
+export async function deleteBubbleHw(id) {
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = await client.from('project_items').delete().eq('id', id);
     if (error) throw error;
 }

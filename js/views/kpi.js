@@ -154,19 +154,23 @@ export function renderKpiProfit() {
     const cur  = getCurrentUser();
     const ADMIN_USERS = window.ADMIN_USERS || [];
     const isAdmin = ADMIN_USERS.includes(cur);
-    const { toKRW, fmtM, fmt } = window._utils || {};
+    const { toKRW, fmtM, fmt, profitOf } = window._utils || {};
     if (!toKRW) return;
 
-    const rows = [...(state.med||[]),...(state.cert||[])].filter(r => r.recordType==='contract' && r.year===y);
+    const all  = [...(state.med||[]),...(state.cert||[])].filter(r => r.recordType==='contract');
+    const rows = all.filter(r => r.year===y);
     const stats = {};
     rows.forEach(r => {
         const m = r.manager || '미지정';
-        if (!stats[m]) stats[m] = { count:0, amt:0, exp:0 };
+        if (!stats[m]) stats[m] = { count:0, amt:0 };
         stats[m].count++;
         stats[m].amt += toKRW(r.amount, r.amountCurrency, r.startdate || r.contractdate || '');
-        stats[m].exp += toKRW(r.expense||0, r.expenseCurrency||'KRW', r.startdate || r.contractdate || '');
     });
-    let arr = Object.keys(stats).map(m => ({ name:m, ...stats[m], profit: stats[m].amt-stats[m].exp, margin: stats[m].amt>0?Math.round((stats[m].amt-stats[m].exp)/stats[m].amt*100):0 }));
+    // 순이익·마진율 = 공통 기준(입금 확인 수입 − 지출, 해당 연도·오늘까지), 마진율 분모는 수입 실적
+    let arr = Object.keys(stats).map(m => {
+        const pf = profitOf(all.filter(r => (r.manager || '미지정') === m), y);
+        return { name:m, ...stats[m], profit: pf.profit, margin: pf.income>0 ? Math.round(pf.profit/pf.income*100) : 0 };
+    });
     if (!isAdmin) arr = arr.filter(s => s.name === cur);
     else arr.sort((a,b) => b.profit - a.profit);
 

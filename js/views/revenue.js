@@ -1,7 +1,7 @@
 // js/views/revenue.js — 수입계획 및 실적 뷰
 
 import { getState, getCurrentYear, getRevTeam, setRevTeam, ensureRevYear } from '../core/store.js';
-import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid } from '../core/utils.js';
+import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid, expenseItems } from '../core/utils.js';
 
 let chartRevMixed    = null;
 let chartTopServices = null;
@@ -159,7 +159,7 @@ function _profitTargetCard(state, y, team) {
         <div class="stat-value" style="font-size:18px">${fmtM(val)}</div>
         ${canEdit ? `<input class="m-input" type="number" value="${val}" style="width:180px"
             onchange="updateProfitTarget('${team}', this.value)">` : ''}
-        <span style="font-size:11px;color:var(--text3)">이익 = 청구액 − 지출비용(심사·시험·출장·기타·정산)</span>
+        <span style="font-size:11px;color:var(--text3)">이익 = 입금 확인 수입 − 지출비용(심사·시험·출장·기타·본사정산)</span>
     </div>`;
 }
 export async function updateProfitTarget(team, val) {
@@ -412,7 +412,7 @@ function renderSvcChart(rows, team, y) {
     if (chartTopServices) { chartTopServices.destroy(); chartTopServices = null; }
 
     const COLORS = ['#5B6EF5','#19A876','#F5A623','#E8652A','#4FC3F7','#AB47BC','#26A69A','#EF5350','#78909C','#D4E157'];
-    const today  = new Date().toISOString().slice(0, 10);
+    const today  = new Date().toLocaleDateString('sv-SE');   // 한국 시간 기준 오늘 (utils.isPaid·profitOf와 같은 기준)
     const isProfit = svcChartBasis === 'profit';
     const isBill = svcChartBasis === 'billed' || isProfit;
 
@@ -445,13 +445,11 @@ function renderSvcChart(rows, team, y) {
                 put(keyOf(r), toKRW(n, (r.billingCurrencies || [])[i] || 'KRW', bd), r);
             });
         });
-        // 실 수익 — 지출비용(심사·시험·출장·기타·정산) 차감. 지출일 미입력 시 계약일 기준
+        // 실 수익 — 지출비용(심사·시험·출장·기타·본사정산) 차감. 공통 지출 내역(utils.expenseItems), 지출일 미입력 시 계약일 기준
         if (isProfit) rows.forEach(r => {
-            [[r.expAudit, r.expAuditDate], [r.expTest, r.expTestDate], [r.expTrip, r.expTripDate],
-             ...(r.expExtra || []).map(x => [x.amount, x.date])].forEach(([amt, d]) => {
-                const n = Number(amt || 0), ed = d || cDate(r);
-                if (!n || !ed || ed > today || new Date(ed).getFullYear() !== y) return;
-                put(keyOf(r), -n, r);
+            expenseItems(r, cDate(r)).forEach(e => {
+                if (!e.date || e.date > today || new Date(e.date).getFullYear() !== y) return;
+                put(keyOf(r), -e.amount, r);
             });
         });
     } else {

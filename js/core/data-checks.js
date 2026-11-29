@@ -1,7 +1,7 @@
 // js/core/data-checks.js — 품목(contract_items) 데이터 논리 검사. 담당자 확인 팝업용 이슈 목록 생성. DB 호출 없음.
 
 import { isClosed, installments, balanceOf } from './schedule.js';
-import { tt } from './utils.js';
+import { tt, toKRW } from './utils.js';
 
 const ADMIN = '지윤규';   // 업체 미연결 건 수신자, 전체 열람자
 
@@ -23,6 +23,7 @@ export function findIssues(items, records) {
     const dupKey = it => [it.team, records[`${it.team}:${it.record_id}`]?.client || '', (it.item_name || '').trim(), Number(it.amount || 0), it.amount_currency].join('|');
     const dupCount = {};
     for (const it of items) dupCount[dupKey(it)] = (dupCount[dupKey(it)] || 0) + 1;
+    const expChecked = new Set();   // 지출 초과 검사는 업체 행당 1회
 
     for (const it of items) {
         const rec = records[`${it.team}:${it.record_id}`];
@@ -90,6 +91,22 @@ export function findIssues(items, records) {
                 tt('실제로 다른 통화로 받은 것인가요(예: USD 계약을 원화로 수령)?', '是否确实以其他币种收款（如USD合同以韩元收款）？'),
                 tt('통화 선택을 잘못한 것인가요?', '是否选错了币种？'),
             ]);
+        }
+        // 지출 합계(원화) > 계약금액(원화 환산): 업체 행당 1회. 값이 바뀌면 다시 물음 (정산 재설계 2026-11-30)
+        if (rec && !expChecked.has(`${it.team}:${it.record_id}`)) {
+            expChecked.add(`${it.team}:${it.record_id}`);
+            const exp = ['exp_audit', 'exp_test', 'exp_trip'].reduce((s, k) => s + Number(rec[k] || 0), 0)
+                      + (rec.exp_extra || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const amtKRW = toKRW(Number(rec.amount || 0), rec.amount_currency || 'KRW', rec.start_date || rec.contract_date || '');
+            if (exp > 0 && amtKRW > 0 && exp > amtKRW) {
+                out.push({ ...base, fingerprint: `ex:${exp}:${rec.amount}:${rec.amount_currency}`, rule: 'expense_over',
+                    title: tt(`지출 합계 ₩${n(exp)}가 계약금액(원화 ₩${n(amtKRW)})보다 큼`, `支出合计 ₩${n(exp)} 超过合同金额(韩元 ₩${n(amtKRW)})`),
+                    questions: [
+                        tt('지출 금액의 자릿수나 칸(심사비·시험비 등)을 잘못 입력했나요?', '支出金额位数或栏目（审查费、测试费等）是否填错？'),
+                        tt('다른 계약의 비용이나 본사 정산분이 이 업체에 함께 들어갔나요?', '是否将其他合同的费用或总部结算一并录入了该企业？'),
+                        tt('실제로 적자 계약인가요? 그렇다면 메모에 사유를 적어 주세요.', '是否确实为亏损合同？如是，请在备注中说明原因。'),
+                    ] });
+            }
         }
         // 의료기기 최초계약일 1회 확인: 예전 입력 창에서 이 칸이 '상담일'로 표시돼 상담일이 들어갔을 수 있음 (2026-11-30)
         if (it.team === 'med' && rec?.first_contract_date) {

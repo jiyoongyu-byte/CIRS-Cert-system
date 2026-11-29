@@ -1,10 +1,10 @@
 // js/views/monthly-report.js — 월간 실적보고 (팀별·월별 작성 → 제출 → Word 출력)
 // - 수치는 계약·상담 데이터에서 자동 집계, 사유·추진업무·계획·연간예상 수정값만 사람이 입력
 // - 권한: 지윤규(양 팀) / 각 팀 재직 구성원(자기 팀, 제출 포함) / 대표이사(제출완료 열람·다운로드)
-// - 컨설팅 이익 = 청구액 − 지출비용(공장심사·시험·출장·기타 비용·정산)
+// - 컨설팅 이익 = 입금 확인 수입 − 지출비용(심사·시험·출장·기타·본사정산), 오늘까지 (utils.profitOf와 같은 기준)
 
 import { getState, getCurrentUser, getCurrentYear } from '../core/store.js';
-import { toKRW, isPaid } from '../core/utils.js';
+import { toKRW, isPaid, expenseItems } from '../core/utils.js';
 import { loadMonthlyReports, saveMonthlyReport, logAudit } from '../core/api.js';
 
 const TEAM_NAME = { med: '의료기기팀', cert: '제품환경인증팀' };
@@ -70,7 +70,7 @@ function billingLines(team, rows) {
             const date = (r.billingDates || [])[i] || '';
             const cur  = (r.billingCurrencies || [])[i] || 'KRW';
             if (!Number(amt) || !date) return;
-            out.push({ r, date, krw: toKRW(Number(amt), cur, date), amt: Number(amt), cur });
+            out.push({ r, date, krw: toKRW(Number(amt), cur, date), amt: Number(amt), cur, paid: isPaid(r, i) });
         });
     });
     return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -79,17 +79,7 @@ function billingLines(team, rows) {
 function expenseLines(team, rows) {
     const out = [];
     rows.filter(r => r.recordType === 'contract').forEach(r => {
-        const base = contractDate(team, r);
-        [['품목심사비', r.expAudit, r.expAuditDate], ['제품시험비', r.expTest, r.expTestDate], ['출장비', r.expTrip, r.expTripDate]]
-            .forEach(([label, amt, d]) => {
-                if (!Number(amt)) return;
-                out.push({ r, label, kind: '비용', krw: Number(amt), date: d || base, undated: !d });
-            });
-        (r.expExtra || []).forEach(x => {
-            if (!Number(x.amount)) return;
-            out.push({ r, label: x.label || (x.kind === '본사정산' ? '본사 정산' : '기타'), kind: (x.kind === '정산' || x.kind === '본사정산') ? '정산' : '비용', krw: Number(x.amount),
-                       date: x.date || base, undated: !x.date });
-        });
+        expenseItems(r, contractDate(team, r)).forEach(e => out.push({ r, ...e, krw: e.amount }));   // 공통 지출 내역
     });
     return out;
 }
@@ -107,7 +97,10 @@ export function computeReport(team, y, m) {
     const bills = billingLines(team, rows);
     const exps  = expenseLines(team, rows);
     const sumBills = (mf, mt, yy = y) => bills.filter(b => yOf(b.date) === yy && mOf(b.date) >= mf && mOf(b.date) <= mt).reduce((s, b) => s + b.krw, 0);
-    const sumExps  = (mf, mt, yy = y) => exps.filter(e => yOf(e.date) === yy && mOf(e.date) >= mf && mOf(e.date) <= mt).reduce((s, e) => s + e.krw, 0);
+    // 컨설팅 이익 = 입금 확인 수입 − 오늘까지 지출 (수입 탭 '실 수익'과 같은 기준, utils.profitOf)
+    const today = new Date().toLocaleDateString('sv-SE');
+    const sumPaid  = (mf, mt, yy = y) => bills.filter(b => b.paid && yOf(b.date) === yy && mOf(b.date) >= mf && mOf(b.date) <= mt).reduce((s, b) => s + b.krw, 0);
+    const sumExps  = (mf, mt, yy = y) => exps.filter(e => e.date <= today && yOf(e.date) === yy && mOf(e.date) >= mf && mOf(e.date) <= mt).reduce((s, e) => s + e.krw, 0);
 
     const monthly = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, target: monthTarget(i + 1), actual: sumBills(i + 1, i + 1) }));
     let ct = 0, ca = 0;
@@ -117,10 +110,10 @@ export function computeReport(team, y, m) {
     const quarters = [1, 2, 3, 4].slice(0, curQ).map(q => {
         const mf = q * 3 - 2, mt = Math.min(q * 3, m);
         const sales = sumBills(mf, mt), cost = sumExps(mf, mt);
-        return { q, target: qT[q - 1], sales, profit: sales - cost };
+        return { q, target: qT[q - 1], sales, profit: sumPaid(mf, mt) - cost };
     });
     const cumSales  = sumBills(1, m);
-    const cumProfit = cumSales - sumExps(1, m);
+    const cumProfit = sumPaid(1, m) - sumExps(1, m);
 
     const toLine = b => ({ field: fieldOf(team, b.r), client: b.r.client, krw: b.krw, content: contentOf(team, b.r), month: mOf(b.date), date: b.date });
     const qStart = curQ * 3 - 2;
@@ -179,15 +172,11 @@ export function defaultForecast(team, y, m) {
             const d = (r.billingDates || [])[i] || '';
             if (Number(amt) && yOf(d) === y && mOf(d) > m) revenue += toKRW(Number(amt), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
-        // 향후 예상 비용(참고 비용) 비율로 이익 추정
-        const amtKRW = toKRW(Number(r.amount || 0), r.amountCurrency || 'KRW', contractDate(team, r));
-        const ref = Number(r.refAudit || 0) + Number(r.refFee || 0) + (r.refExtra || []).reduce((s, x) => s + Number(x.amount || 0), 0);
-        const ratio = amtKRW > 0 ? Math.min(Math.max(ref / amtKRW, 0), 1) : 0;
         // 남은 기간 지출 예정(지출일이 미래인 비용·정산)
         const futureCost = expenseLines(team, [r]).filter(e => !e.undated && yOf(e.date) === y && mOf(e.date) > m).reduce((s, e) => s + e.krw, 0);
         if (revenue > 0 || futureCost > 0) {
             out.push({ id: uid(), label: `${r.client}${r.product || r.etcMemo ? ' (' + (r.product || r.etcMemo) + ')' : ''}`,
-                       revenue: Math.round(revenue), profit: Math.round(revenue * (1 - ratio) - futureCost), note: '' });
+                       revenue: Math.round(revenue), profit: Math.round(revenue - futureCost), note: '' });
         }
     });
     rows.filter(r => r.recordType === 'consult' && !r.archived && Number(r.expectedAmount) > 0 && r.expectedMonth

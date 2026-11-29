@@ -67,10 +67,6 @@ export async function saveMed() {
         quoteAmount:  Number(document.getElementById('m-quote-amount')?.value || 0),
         quoteFile:    sanitize(document.getElementById('m-quote-file')?.value || ''),
         // 향후 컨설팅 예산 참고 비용 (실제 청구 불포함)
-        refAudit:     Number(document.getElementById('m-ref-audit')?.value || 0),
-        refFee:       Number(document.getElementById('m-ref-fee')?.value || 0),
-        refMemo:      sanitize(document.getElementById('m-ref-memo')?.value || ''),
-        refExtra:     getRefExtras('m'),
         // 지출비용 상세 (업체별 고유 데이터)
         expAudit:     Number(document.getElementById('m-exp-audit')?.value || 0),
         expTest:      Number(document.getElementById('m-exp-test')?.value  || 0),
@@ -186,10 +182,6 @@ export async function saveCert() {
         quoteAmount: Number(document.getElementById('c-quote-amount')?.value || 0),
         quoteFile:  sanitize(document.getElementById('c-quote-file')?.value || ''),
         // 향후 컨설팅 예산 참고 비용 (실제 청구 불포함)
-        refAudit:   Number(document.getElementById('c-ref-audit')?.value || 0),
-        refFee:     Number(document.getElementById('c-ref-fee')?.value || 0),
-        refMemo:    sanitize(document.getElementById('c-ref-memo')?.value || ''),
-        refExtra:   getRefExtras('c'),
         // 지출비용 상세 (업체별 고유 데이터)
         expAudit:   Number(document.getElementById('c-exp-audit')?.value || 0),
         expTest:    Number(document.getElementById('c-exp-test')?.value  || 0),
@@ -577,58 +569,14 @@ window.saveQualData     = saveQualData;
 window.updateQualRemark = updateQualRemark;
 window.toggleQualStrike = toggleQualStrike;
 window.updateTarget     = updateTarget;
-// ── 외부기관 참고 비용 — 동적 기타 항목 ────────────────────────────
-export function getRefExtras(p) {
-    const wrap = document.getElementById(`${p}-ref-extra-wrap`);
-    if (!wrap) return [];
-    return Array.from(wrap.children).map(div => {
-        const inputs = div.querySelectorAll('input');
-        return { label: inputs[0]?.value || '', amount: Number(inputs[1]?.value || 0) };
-    }).filter(x => x.label || x.amount);
-}
-export function loadRefExtras(team, extras) {
-    const p = team === 'med' ? 'm' : 'c';
-    const wrap = document.getElementById(`${p}-ref-extra-wrap`);
-    if (!wrap) return;
-    wrap.innerHTML = '';
-    (extras || []).forEach(item => {
-        const div = document.createElement('div');
-        div.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px;';
-        div.innerHTML = `
-            <input class="form-input" type="text" placeholder="항목명" style="flex:1;" value="${(item.label||'').replace(/"/g,'&quot;')}">
-            <input class="form-input text-mono" type="number" placeholder="금액 (원)" style="width:130px;" value="${item.amount||0}">
-            <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove()">✕</button>
-        `;
-        wrap.appendChild(div);
-    });
-}
-export function addRefExtra(team) {
-    const p = team === 'med' ? 'm' : 'c';
-    const wrap = document.getElementById(`${p}-ref-extra-wrap`);
-    if (!wrap) return;
-    const div = document.createElement('div');
-    div.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px;';
-    div.innerHTML = `
-        <input class="form-input" type="text" placeholder="항목명 (예: 시험비, 인증서 발급비)">
-        <input class="form-input text-mono" type="number" placeholder="금액 (원)" style="width:130px;">
-        <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove()">✕</button>
-    `;
-    wrap.appendChild(div);
-    wrap.lastElementChild.querySelector('input').focus();
-}
-window.getRefExtras   = getRefExtras;
-window.loadRefExtras  = loadRefExtras;
-window.addRefExtra    = addRefExtra;
 
 // ── 지출 비용 계산 ────────────────────────────────────────────────
 // ── 동적 기타 비용 항목 직렬화 ────────────────────────────────────
-// 기타 비용 행: 구분(비용/정산) · 항목명 · 금액 · 지출일
+// 기타 비용 행: 항목명 · 금액 · 지출일 (종류는 '비용' 고정, 본사 정산은 본사 정산 칸에 입력)
 function _dxRowHtml(team, item = {}) {
     const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-    const kind = item.kind === '정산' ? '정산' : '비용';
     return `
-        <select class="form-select dx-kind" style="width:84px;" title="비용: 인증기관 등 지출 / 정산: 기타 정산분">
-            <option ${kind === '비용' ? 'selected' : ''}>비용</option><option ${kind === '정산' ? 'selected' : ''}>정산</option></select>
+        <input type="hidden" class="dx-kind" value="비용">
         <input class="form-input dx-label" type="text" placeholder="항목명" style="flex:1;" value="${esc(item.label)}">
         <input class="form-input dx-amount" type="number" placeholder="금액" style="width:130px;" value="${item.amount || ''}"
             oninput="calcTotalExpense('${team}')">
@@ -636,15 +584,15 @@ function _dxRowHtml(team, item = {}) {
         <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('${team}')">✕</button>`;
 }
 // 본사 정산 행: 항목명 · 금액 · 정산일 (expExtra에 kind '본사정산'으로 저장)
-function _hqRowHtml(item = {}) {
+function _hqRowHtml(team, item = {}) {
     const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
     return `
         <input type="hidden" class="dx-kind" value="본사정산">
         <input class="form-input dx-label" type="text" placeholder="항목명" style="flex:1;" value="${esc(item.label)}">
         <input class="form-input dx-amount" type="number" placeholder="금액" style="width:130px;" value="${item.amount || ''}"
-            oninput="calcTotalExpense('med')">
+            oninput="calcTotalExpense('${team}')">
         <input class="form-input dx-date" type="date" title="정산일" style="width:140px;" value="${esc(item.date)}">
-        <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('med')">✕</button>`;
+        <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('${team}')">✕</button>`;
 }
 function _appendRow(wrap, html) {
     const div = document.createElement('div');
@@ -652,9 +600,9 @@ function _appendRow(wrap, html) {
     div.innerHTML = html;
     wrap.appendChild(div);
 }
-export function addHqSettle() {
-    const wrap = document.getElementById('m-hq-settle-wrap');
-    if (wrap) _appendRow(wrap, _hqRowHtml({ date: new Date().toISOString().slice(0, 10) }));
+export function addHqSettle(team = 'med') {
+    const wrap = document.getElementById(`${team === 'med' ? 'm' : 'c'}-hq-settle-wrap`);
+    if (wrap) _appendRow(wrap, _hqRowHtml(team, { date: new Date().toISOString().slice(0, 10) }));
 }
 window.addHqSettle = addHqSettle;
 
@@ -678,7 +626,8 @@ export function loadDynamicExpenses(team, extras) {
     const hq = document.getElementById(`${p}-hq-settle-wrap`);
     if (hq) hq.innerHTML = '';
     (extras || []).forEach(item => {
-        if (item.kind === '본사정산' && hq) _appendRow(hq, _hqRowHtml(item));
+        // 옛 종류 '정산'도 본사 정산 칸으로 (저장 시 '본사정산'으로 통일됨)
+        if ((item.kind === '본사정산' || item.kind === '정산') && hq) _appendRow(hq, _hqRowHtml(team, item));
         else _appendRow(wrap, _dxRowHtml(team, item));
     });
     calcTotalExpense(team);

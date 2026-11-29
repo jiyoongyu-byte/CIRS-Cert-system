@@ -200,7 +200,6 @@ export function openMedModal(type) {
      'm-status','m-progress','m-amount','m-amount-currency','m-consult-status',
      'm-fail-reason','m-consult-etc','m-quote-date','m-quote-amount','m-quote-file',
      'm-contact-name','m-contact-phone','m-contact-email','m-note','m-renewcycle','m-expiredate',
-     'm-ref-audit','m-ref-fee','m-ref-memo',
      'm-exp-audit','m-exp-test','m-exp-trip','m-expense',
      'm-exp-audit-date','m-exp-test-date','m-exp-trip-date','m-location','m-win-prob','m-expected-month','m-expected-amount',
      'm-rate-usd','m-rate-rmb']  // 모달 환율 초기화
@@ -209,8 +208,6 @@ export function openMedModal(type) {
     if (dew) dew.innerHTML = '';
     const hqw = document.getElementById('m-hq-settle-wrap');
     if (hqw) hqw.innerHTML = '';
-    const rew = document.getElementById('m-ref-extra-wrap');
-    if (rew) rew.innerHTML = '';
     const sw = document.getElementById('m-stage-wrap');
     if (sw) sw.innerHTML = '';
     buildBillingGrid('medBillingGrid','medBillingTotal','m',[],[],[],[]);
@@ -264,7 +261,6 @@ export function editMed(id) {
         'm-consult-status': r.consultStatus, 'm-fail-reason': r.failReason,
         'm-note': r.note, 'm-quote-amount': r.quoteAmount || '',
         'm-renewcycle': r.renewcycle, 'm-expiredate': r.expiredate,
-        'm-ref-audit': r.refAudit || '', 'm-ref-fee': r.refFee || '', 'm-ref-memo': r.refMemo || '',
         // 누락 필드 — 업체별 고유 데이터 (stale 버그 수정)
         'm-contact-name':  r.contactName  || '',
         'm-contact-phone': r.contactPhone || '',
@@ -286,7 +282,6 @@ export function editMed(id) {
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('med', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원
-    window.loadRefExtras?.('med', r.refExtra || []);
     document.querySelectorAll('.contract-only-med').forEach(el => {
         el.style.display = r.recordType === 'contract' ? '' : 'none';
     });
@@ -306,15 +301,14 @@ export function openCertModal(type) {
      'c-contractdate','c-duedate','c-stage','c-issuedate','c-contracted','c-date','c-fail-reason',
      'c-quote-date','c-quote-amount','c-quote-file','c-contact-name','c-contact-phone',
      'c-contact-email','c-etc-memo','c-note','c-renewcycle','c-expiredate',
-     'c-ref-audit','c-ref-fee','c-ref-memo',
      'c-exp-audit','c-exp-test','c-exp-trip','c-expense',
      'c-exp-audit-date','c-exp-test-date','c-exp-trip-date','c-location','c-win-prob','c-expected-month','c-expected-amount',
      'c-rate-usd','c-rate-rmb']  // 모달 환율 초기화
         .forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
     const cdew = document.getElementById('c-dynamic-expense-wrap');
     if (cdew) cdew.innerHTML = '';
-    const crew = document.getElementById('c-ref-extra-wrap');
-    if (crew) crew.innerHTML = '';
+    const chqw = document.getElementById('c-hq-settle-wrap');
+    if (chqw) chqw.innerHTML = '';
     buildBillingGrid('certBillingGrid','certBillingTotal','c',[],[],[],[]);
     const cf = document.getElementById('certContractFields');
     const cs = document.getElementById('certConsultSection');
@@ -343,7 +337,6 @@ export function editCert(id) {
         'c-contracted': r.contracted, 'c-date': r.date, 'c-fail-reason': r.failReason,
         'c-note': r.note, 'c-etc-memo': r.etcMemo, 'c-quote-amount': r.quoteAmount || '',
         'c-renewcycle': r.renewcycle, 'c-expiredate': r.expiredate,
-        'c-ref-audit': r.refAudit || '', 'c-ref-fee': r.refFee || '', 'c-ref-memo': r.refMemo || '',
         // 누락 필드 — 업체별 고유 데이터 (stale 버그 수정)
         'c-contact-name':  r.contactName  || '',
         'c-contact-phone': r.contactPhone || '',
@@ -361,7 +354,6 @@ export function editCert(id) {
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('cert', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원
-    window.loadRefExtras?.('cert', r.refExtra || []);
     const cf = document.getElementById('certContractFields');
     const cs = document.getElementById('certConsultSection');
     if (cf) cf.style.display = r.recordType === 'contract' ? 'contents' : 'none';
