@@ -1,7 +1,7 @@
 // js/views/revenue.js — 수입계획 및 실적 뷰
 
 import { getState, getCurrentYear, getRevTeam, setRevTeam, ensureRevYear } from '../core/store.js';
-import { toKRW, fmt, fmtM, fmtMil, getBilledActual } from '../core/utils.js';
+import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid } from '../core/utils.js';
 
 let chartRevMixed    = null;
 let chartTopServices = null;
@@ -94,7 +94,7 @@ function _topNumbers(rows, actual, target, y) {
     let monthAct = 0;
     rows.forEach(r => (r.billing || []).forEach((amt, i) => {
         const d = (r.billingDates || [])[i] || '';
-        if (d && d <= today && d.slice(0, 7) === today.slice(0, 7))
+        if (d && isPaid(r, i) && d.slice(0, 7) === today.slice(0, 7))
             monthAct += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
     }));
     const mTarget = _getMonthlyTarget(target);
@@ -113,12 +113,11 @@ function _topNumbers(rows, actual, target, y) {
 // ── 월별 실적 계산 (12개 배열) ─────────────────────────────────────
 function _getMonthlyActual(rows, y) {
     const monthly = Array(12).fill(0);
-    const today = new Date().toLocaleDateString('sv-SE');
     rows.forEach(r => {
         (r.billing || []).forEach((amt, i) => {
             const d = (r.billingDates || [])[i];
             if (!d || new Date(d).getFullYear() !== y) return;
-            if (d > today) return;   // 미래 예정일은 실적에서 제외 (분기 카드·상단 숫자와 같은 기준)
+            if (!isPaid(r, i)) return;   // 입금 확인된 차수만 (분기 카드·상단 숫자와 같은 기준)
             const m = new Date(d).getMonth();
             monthly[m] += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
@@ -243,19 +242,18 @@ export function renderRevenue() {
         tbody.innerHTML = !tableRows.length
             ? `<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text3)">데이터가 없습니다.</td></tr>`
             : tableRows.map((r, i) => {
-                const _today = new Date().toISOString().slice(0, 10);
                 const _cur   = r.amountCurrency || 'KRW';
                 // 수입실적: 미래 예정 수입 제외, 수금일 분기 환율 적용
                 const paid   = (r.billing || []).reduce((s, v, bi) => {
                     const bd = (r.billingDates || [])[bi] || '';
-                    if (bd && bd > _today) return s;
+                    if (!isPaid(r, bi)) return s;   // 입금 확인된 차수만
                     return s + toKRW(Number(v || 0), (r.billingCurrencies || [])[bi] || 'KRW', bd);
                 }, 0);
                 const total  = toKRW(Number(r.amount || 0), _cur, r.startdate || r.contractdate || '');
                 // 잔액: 환산 없이 계약 통화로 직접 차감
                 const paidSame = (r.billing || []).reduce((s, v, bi) => {
                     const bd = (r.billingDates || [])[bi] || '';
-                    if (bd && bd > _today) return s;
+                    if (!isPaid(r, bi)) return s;   // 입금 확인된 차수만
                     return ((r.billingCurrencies || [])[bi] || 'KRW') === _cur ? s + Number(v || 0) : s;
                 }, 0);
                 const remainOrig = Number(r.amount || 0) - paidSame;
@@ -442,7 +440,7 @@ function renderSvcChart(rows, team, y) {
             (r.billing || []).forEach((v, i) => {
                 const bd = (r.billingDates || [])[i] || '';
                 const n  = Number(v || 0);
-                if (!n || !bd || bd > today) return;
+                if (!n || !bd || !isPaid(r, i)) return;   // 입금 확인된 차수만
                 if (new Date(bd).getFullYear() !== y) return;
                 put(keyOf(r), toKRW(n, (r.billingCurrencies || [])[i] || 'KRW', bd), r);
             });
@@ -563,16 +561,15 @@ export function exportRevenueExcel() {
             ...certRows.filter(r => r.year === y).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' })),
           ];
     const sheet2 = tableRows.map((r, i) => {
-        const today = new Date().toISOString().slice(0, 10);
         const cur   = r.amountCurrency || 'KRW';
         const paid  = (r.billing || []).reduce((s, v, bi) => {
             const bd = (r.billingDates || [])[bi] || '';
-            if (bd && bd > today) return s;                  // 미래 예정 수입 제외
+            if (!isPaid(r, bi)) return s;                  // 입금 확인된 차수만
             return s + toKRW(Number(v || 0), (r.billingCurrencies || [])[bi] || 'KRW', bd);
         }, 0);
         const paidSame = (r.billing || []).reduce((s, v, bi) => {
             const bd = (r.billingDates || [])[bi] || '';
-            if (bd && bd > today) return s;
+            if (!isPaid(r, bi)) return s;
             return ((r.billingCurrencies || [])[bi] || 'KRW') === cur ? s + Number(v || 0) : s;
         }, 0);
         const total = toKRW(Number(r.amount || 0), cur, r.startdate || r.contractdate || '');

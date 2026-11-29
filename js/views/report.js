@@ -1,7 +1,7 @@
 // js/views/report.js — 월보고/분기보고/반기보고 Word 문서 생성
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { toKRW } from '../core/utils.js';
+import { toKRW, isPaid } from '../core/utils.js';
 
 // ── docx 라이브러리 동적 로드 (CDN 지연/차단 대비 자동 재시도) ──────
 async function ensureDocx() {
@@ -87,7 +87,7 @@ function collectData(state, year, sm, em) {
             (r.billing || []).forEach((amt, i) => {
                 const date = (r.billingDates || [])[i];
                 const cur  = (r.billingCurrencies || [])[i] || 'KRW';
-                if (inPeriod(date, year, sm, em)) total += toKRW(Number(amt || 0), cur, date);
+                if (isPaid(r, i) && inPeriod(date, year, sm, em)) total += toKRW(Number(amt || 0), cur, date);
             });
         });
         return Math.round(total);
@@ -111,7 +111,7 @@ function collectData(state, year, sm, em) {
             (r.billing || []).forEach((amt, i) => {
                 const date = (r.billingDates || [])[i];
                 const cur  = (r.billingCurrencies || [])[i] || 'KRW';
-                if (inPeriod(date, year, 1, em)) total += toKRW(Number(amt || 0), cur, date);
+                if (isPaid(r, i) && inPeriod(date, year, 1, em)) total += toKRW(Number(amt || 0), cur, date);
             });
         });
         return Math.round(total);
@@ -135,7 +135,7 @@ function collectData(state, year, sm, em) {
             (r.billing || []).forEach((amt, i) => {
                 const date = (r.billingDates || [])[i];
                 const cur  = (r.billingCurrencies || [])[i] || 'KRW';
-                if (inPeriod(date, year, m, m)) total += toKRW(Number(amt || 0), cur, date);
+                if (isPaid(r, i) && inPeriod(date, year, m, m)) total += toKRW(Number(amt || 0), cur, date);
             });
         });
         return Math.round(total);
@@ -179,7 +179,7 @@ function collectData(state, year, sm, em) {
             (r.billing || []).forEach((amt, i) => {
                 const date = (r.billingDates || [])[i];
                 const cur  = (r.billingCurrencies || [])[i] || 'KRW';
-                if (inPeriod(date, year - 1, sm, em)) total += toKRW(Number(amt || 0), cur, date);
+                if (isPaid(r, i) && inPeriod(date, year - 1, sm, em)) total += toKRW(Number(amt || 0), cur, date);
             });
         });
         return Math.round(total);
@@ -193,7 +193,7 @@ function collectData(state, year, sm, em) {
         const activeKRW = active.reduce((s, x) => s + toKRW(Number(x.amount || 0), x.amountCurrency || 'KRW', x.startdate || x.contractdate || ''), 0);
         const remainKRW = active.reduce((s, x) => {
             const total = toKRW(Number(x.amount || 0), x.amountCurrency || 'KRW', x.startdate || x.contractdate || '');
-            const paid  = (x.billing || []).reduce((ps, v, i) =>
+            const paid  = (x.billing || []).reduce((ps, v, i) => !isPaid(x, i) ? ps :   // 입금 확인된 차수만
                 ps + toKRW(Number(v || 0), (x.billingCurrencies || [])[i] || 'KRW', (x.billingDates || [])[i] || ''), 0);
             return s + Math.max(0, total - paid);
         }, 0);

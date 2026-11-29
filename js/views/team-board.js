@@ -1,7 +1,7 @@
 // js/views/team-board.js — 팀별 계약/상담/완료대장 렌더링
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { fmt, fmtM, tt, sanitize, toKRW, getRates, getRatesFor } from '../core/utils.js';
+import { fmt, fmtM, tt, sanitize, toKRW, getRates, getRatesFor, isPaid } from '../core/utils.js';
 
 const getBody = id => {
     const t = document.getElementById(id);
@@ -22,10 +22,9 @@ function hasMissingRate(r, contractDate) {
         return !Number(rt[cur.toLowerCase()] || 0);
     };
     if (Number(r.amount || 0) && need(r.amountCurrency, contractDate)) return true;
-    const today = new Date().toISOString().slice(0, 10);
     return (r.billing || []).some((v, i) => {
         const bd = (r.billingDates || [])[i] || '';
-        if (!Number(v || 0) || (bd && bd > today)) return false;
+        if (!Number(v || 0) || !isPaid(r, i)) return false;   // 입금 확인된 차수만
         return need((r.billingCurrencies || [])[i], bd);
     });
 }
@@ -34,14 +33,13 @@ function hasMissingRate(r, contractDate) {
 // 통화가 같으면 그대로, 다르면 수금일 분기 환율로 계약 통화로 변환
 function paidInContractCurrency(r) {
     const cur   = r.amountCurrency || 'KRW';
-    const today = new Date().toISOString().slice(0, 10);
     let sum = 0, unconvertible = false;
 
     (r.billing || []).forEach((v, i) => {
         const n = Number(v || 0);
         if (!n) return;
         const bd = (r.billingDates || [])[i] || '';
-        if (bd && bd > today) return;                    // 미래 수입 예정 제외
+        if (!isPaid(r, i)) return;                    // 입금 확인된 차수만
         const bc = (r.billingCurrencies || [])[i] || 'KRW';
         if (bc === cur) { sum += n; return; }
 
@@ -498,7 +496,6 @@ function pickContractRows(team, state, year) {
 // 계약금액=계약일 분기 환율, 수금액=수금일 분기 환율, 잔금=원화폐(환산 없음)
 function calcKRW(r, contractDate) {
     const cur = r.amountCurrency || 'KRW';
-    const today = new Date().toISOString().slice(0, 10);
 
     // 계약금액 → 계약일 분기 환율 (참고치)
     const total = Math.round(toKRW(Number(r.amount || 0), cur, contractDate));
@@ -507,7 +504,7 @@ function calcKRW(r, contractDate) {
     let paid = 0;
     (r.billing || []).forEach((v, i) => {
         const bd = (r.billingDates || [])[i] || '';
-        if (bd && bd > today) return;                    // 미래 수입 예정 제외
+        if (!isPaid(r, i)) return;                    // 입금 확인된 차수만
         const n  = Number(v || 0);
         if (!n) return;
         paid += toKRW(n, (r.billingCurrencies || [])[i] || 'KRW', bd);

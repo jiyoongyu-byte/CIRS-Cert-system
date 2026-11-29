@@ -4,10 +4,10 @@ import { getState, getCurrentYear, getCurrentUser, getMedEditId, getCertEditId,
          getMedIsContract, getCertIsContract, setMedEditId, setCertEditId,
          getEditingTaskId, setEditingTaskId, getCompletingTaskId,
          getEditingEduId, setEditingEduId, saveState, getQualData } from '../core/store.js';
-import { uid, sanitize, toKRW, fmt, fmtM, quarter } from '../core/utils.js';
+import { uid, sanitize, toKRW, fmt, fmtM, quarter, isPaid } from '../core/utils.js';
 import { saveMedRecord, saveCertRecord, deleteMedRecord, deleteCertRecord, logAudit, setArchived,
          woCreate, woUpdate, woTransition, loadWorkOrders } from '../core/api.js';
-import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, MED_STAGES, closeModal } from './modal.js';
+import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, MED_STAGES, closeModal } from './modal.js';
 
 // ── 의료기기팀 저장 ───────────────────────────────────────────────
 export async function saveMed() {
@@ -54,6 +54,7 @@ export async function saveMed() {
         billingDates:   isContract ? getBillingDates('m')  : ['','','','',''],
         billingCurrencies: isContract ? getBillingCurrencies('m') : ['KRW','KRW','KRW','KRW','KRW'],
         billingNotes:   isContract ? getBillingNotes('m') : ['','','','',''],
+        billingPaid:    isContract ? getBillingPaid('m') : [],
         renewcycle:   document.getElementById('m-renewcycle')?.value || '',
         expiredate:   document.getElementById('m-expiredate')?.value || '',
         consultStatus: document.getElementById('m-consult-status')?.value || '',
@@ -171,6 +172,7 @@ export async function saveCert() {
         billingDates:   isContract ? getBillingDates('c')  : ['','','','',''],
         billingCurrencies: isContract ? getBillingCurrencies('c') : ['KRW','KRW','KRW','KRW','KRW'],
         billingNotes:   isContract ? getBillingNotes('c') : ['','','','',''],
+        billingPaid:    isContract ? getBillingPaid('c') : [],
         renewcycle: document.getElementById('c-renewcycle')?.value || '',
         expiredate: document.getElementById('c-expiredate')?.value || '',
         failReason: document.getElementById('c-fail-reason')?.value || '',
@@ -282,8 +284,7 @@ export async function restoreConsult(team, id) {
 export async function revertToConsult(team, id) {
     const r = getState()[team]?.find(x => x.id === id);
     if (!r) return;
-    const today = new Date().toISOString().slice(0, 10);
-    if ((r.billing || []).some((v, i) => Number(v) > 0 && (r.billingDates || [])[i] && r.billingDates[i] <= today)) {
+    if ((r.billing || []).some((v, i) => Number(v) > 0 && isPaid(r, i))) {   // 입금 확인된 차수가 있으면
         alert('수입실적이 입력된 계약은 상담으로 되돌릴 수 없습니다.\n취소로 처리해 주세요.'); return;
     }
     const sel = prompt(`'${r.client}' 계약을 상담으로 되돌립니다.\n\n1: 상담 진행으로 복귀\n2: 재상담 대기·보관`, '1');

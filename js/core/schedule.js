@@ -29,17 +29,16 @@ export function isCarriedOver(rec, nowYear) {
 }
 
 // 품목 분납 차수 목록 { amount, currency, planned, received }. 차수 통화가 비면 계약 통화
-// 입금일이 비어 있어도 예정일이 오늘 이전이면 입금으로 봄 (현행 실적 계산과 동일, 실제 입금일 입력 화면이 생기기 전까지)
+// 입금 = billing_received(업체 행의 '입금 확인' 체크를 동기화 트리거가 옮긴 날짜). 체크 안 된 차수는 미입금
 export function installments(item) {
     const cur = item.amount_currency || 'KRW';
-    const today = localToday();
     return (item.billing || []).map((amt, i) => {
         const planned = ymd((item.billing_dates || [])[i]);
         return {
             amount: Number(amt || 0),
             currency: (item.billing_currencies || [])[i] || cur,
             planned,
-            received: ymd((item.billing_received || [])[i]) || (planned && planned <= today ? planned : ''),
+            received: ymd((item.billing_received || [])[i]),
         };
     });
 }

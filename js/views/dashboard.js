@@ -1,7 +1,7 @@
 // js/views/dashboard.js — 전체 현황 대시보드
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { fmt, fmtM, toKRW } from '../core/utils.js';
+import { fmt, fmtM, toKRW, isPaid } from '../core/utils.js';
 
 // 차트 인스턴스 보관 (중복 생성 방지)
 let dashChartInstance = null;
@@ -34,9 +34,9 @@ export function renderDashboard() {
     const certConsults  = certData.filter(r => r.recordType === 'consult' && r.contracted    !== '계약보류' && !r.archived);
     const allConsults   = [...medConsults, ...certConsults];
 
-    // 수입 실적 합계
+    // 수입 실적 합계 (입금 확인된 차수만)
     const calcBilled = rows => rows.reduce((s, r) =>
-        s + (r.billing || []).reduce((bs, amt, i) =>
+        s + (r.billing || []).reduce((bs, amt, i) => !isPaid(r, i) ? bs :
             bs + toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || ''), 0), 0);
     const totalBilled = calcBilled(allContracts);
 
@@ -177,7 +177,7 @@ function renderActiveProjects(allContracts, showMoney) {
         const isCert    = r.certtype !== undefined;
         const teamColor = isCert ? 'var(--cert)' : 'var(--med)';
         const remain    = toKRW(Number(r.amount || 0), r.amountCurrency || 'KRW', r.startdate || r.contractdate || '')
-            - (r.billing || []).reduce((s, v, i) =>
+            - (r.billing || []).reduce((s, v, i) => !isPaid(r, i) ? s :   // 입금 확인된 차수만 차감
                 s + toKRW(Number(v || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || ''), 0);
         const typeLabel = r.certtype || r.biztype || '';
 
@@ -269,7 +269,7 @@ function renderBillingAlerts(allContracts, showMoney) {
     allContracts.forEach(r => {
         // 수금 예정일 알림
         (r.billingDates || []).forEach((d, i) => {
-            if (!d || d < todayStr || d > soonStr) return;
+            if (!d || d < todayStr || d > soonStr || (r.billingPaid || [])[i] === true) return;   // 이미 입금 확인된 차수는 알림 제외
             const amt = toKRW(Number((r.billing || [])[i] || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || '');
             if (amt > 0) {
                 alerts.push({ type:'수금', date:d, client:r.client, label:`${i+1}차 수금`, amount:amt, color:'var(--med)' });
@@ -317,7 +317,7 @@ function renderDashChart(state, year, contracts, showMoney) {
     const monthlyActual = new Array(12).fill(0);
     contracts.forEach(r => {
         (r.billingDates || []).forEach((d, i) => {
-            if (!d) return;
+            if (!d || !isPaid(r, i)) return;   // 입금 확인된 차수만
             const dt = new Date(d);
             if (dt.getFullYear() !== year) return;
             const m   = dt.getMonth();

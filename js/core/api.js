@@ -30,6 +30,7 @@ export async function saveMedRecord(record) {
             billing_dates: record.billingDates || ['','','','',''],
             billing_currencies: record.billingCurrencies || ['KRW','KRW','KRW','KRW','KRW'],
             billing_notes: record.billingNotes || ['','','','',''],
+            billing_paid: record.billingPaid || [],              // 차수별 입금 확인
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             consult_status: record.consultStatus || '', fail_reason: record.failReason || '',
             note: record.note || '', contact_name: record.contactName || '',
@@ -75,6 +76,7 @@ export async function saveCertRecord(record) {
             billing_dates: record.billingDates || ['','','','',''],
             billing_currencies: record.billingCurrencies || ['KRW','KRW','KRW','KRW','KRW'],
             billing_notes: record.billingNotes || ['','','','',''],
+            billing_paid: record.billingPaid || [],              // 차수별 입금 확인
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             fail_reason: record.failReason || '', note: record.note || '',
             contact_name: record.contactName || '', contact_phone: record.contactPhone || '',
@@ -186,6 +188,7 @@ export async function loadAllData(state) {
             billingDates: r.billing_dates || ['','','','',''],
             billingCurrencies: r.billing_currencies || ['KRW','KRW','KRW','KRW','KRW'],
             billingNotes: r.billing_notes || ['','','','',''],
+            billingPaid: r.billing_paid || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             consultStatus: r.consult_status || '', failReason: r.fail_reason || '',
             note: r.note || '', contactName: r.contact_name || '',
@@ -215,6 +218,7 @@ export async function loadAllData(state) {
             billingDates: r.billing_dates || ['','','','',''],
             billingCurrencies: r.billing_currencies || ['KRW','KRW','KRW','KRW','KRW'],
             billingNotes: r.billing_notes || ['','','','',''],
+            billingPaid: r.billing_paid || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             failReason: r.fail_reason || '', note: r.note || '',
             contactName: r.contact_name || '', contactPhone: r.contact_phone || '',

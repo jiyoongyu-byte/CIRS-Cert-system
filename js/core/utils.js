@@ -109,23 +109,27 @@ export function isRowVisibleInYear(r, y) {
     return false;
 }
 
+// ── 입금 확인된 차수인지 (수입 실적 공통 기준: 입금 체크 + 날짜가 오늘 이하) ──
+export function isPaid(r, i) {
+    const d = (r.billingDates || [])[i] || '';
+    return (r.billingPaid || [])[i] === true && (!d || d <= new Date().toLocaleDateString('sv-SE'));
+}
+
 // ── getBilledActual (팀별 분기 수입 실적 계산) ────────────────────
 export function getBilledActual(teamRows, y) {
     const qs = { q1:0, q2:0, q3:0, q4:0 };
     const qsRMB = { q1:0, q2:0, q3:0, q4:0 };
     const qsUSD = { q1:0, q2:0, q3:0, q4:0 };
 
-    const today = new Date().toISOString().slice(0, 10); // 오늘 날짜 YYYY-MM-DD
     teamRows.filter(r => r.recordType !== 'consult' && isRowVisibleInYear(r, y))
         .forEach(r => {
             (r.billing || []).forEach((amt, i) => {
-                if (!amt) return;
+                if (!amt || !isPaid(r, i)) return;   // 입금 확인된 차수만 실적
                 const cur = (r.billingCurrencies || [])[i] || 'KRW';
                 const ds = (r.billingDates || [])[i];
                 const krw = toKRW(Number(amt), cur, ds);
                 let qn = 'q1';
                 if (ds) {
-                    if (ds > today) return;           // 미래 수입 예정은 실적에서 제외
                     if (new Date(ds).getFullYear() !== y) return;
                     const m = new Date(ds).getMonth();
                     qn = m <= 2 ? 'q1' : m <= 5 ? 'q2' : m <= 8 ? 'q3' : 'q4';

@@ -4,7 +4,7 @@
 // - 컨설팅 이익 = 청구액 − 지출비용(공장심사·시험·출장·기타 비용·정산)
 
 import { getState, getCurrentUser, getCurrentYear } from '../core/store.js';
-import { toKRW } from '../core/utils.js';
+import { toKRW, isPaid } from '../core/utils.js';
 import { loadMonthlyReports, saveMonthlyReport, logAudit } from '../core/api.js';
 
 const TEAM_NAME = { med: '의료기기팀', cert: '제품환경인증팀' };
@@ -151,7 +151,7 @@ export function computeReport(team, y, m) {
         const endYM = ymOf(y, m);
         const paid  = (r.billing || []).reduce((s, v, i) => {
             const bd = (r.billingDates || [])[i] || '';
-            return bd && bd.slice(0, 7) <= endYM ? s + toKRW(Number(v || 0), (r.billingCurrencies || [])[i] || 'KRW', bd) : s;
+            return bd && isPaid(r, i) && bd.slice(0, 7) <= endYM ? s + toKRW(Number(v || 0), (r.billingCurrencies || [])[i] || 'KRW', bd) : s;
         }, 0);
         return { field: fieldOf(team, r), client: r.client, remain: Math.max(0, total - paid), content: contentOf(team, r),
                  due: (r.duedate || '').slice(0, 7), stage: stageOf(team, r) };
