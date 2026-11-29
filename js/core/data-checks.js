@@ -32,6 +32,7 @@ export function findIssues(items, records) {
         const base = {
             itemId: it.id, recipient: rec?.manager || ADMIN, client: rec?.client || tt('(업체 없음)', '(无企业)'),
             itemName: it.item_name || rec?.product || rec?.cert_type || '', fingerprint: fingerprint(it),
+            openTeam: rec ? it.team : '', recordId: it.record_id,   // 업체 열기 버튼용 (업체 없으면 빈 값)
         };
         const add = (rule, title, questions) => out.push({ ...base, rule, title, questions });
 

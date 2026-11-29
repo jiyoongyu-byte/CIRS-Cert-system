@@ -55,7 +55,9 @@ function render() {
       <div class="modal-header"><span class="modal-title">${tt('데이터 확인 요청', '数据确认请求')} (${pos + 1}/${queue.length})</span>
         <button class="modal-close" data-act="close">×</button></div>
       <div class="modal-body">
-        <div style="font-weight:700;margin-bottom:4px">${sanitize(q.client)}${q.itemName ? ' · ' + sanitize(q.itemName) : ''}</div>
+        <div style="font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px">
+          <span>${sanitize(q.client)}${q.itemName ? ' · ' + sanitize(q.itemName) : ''}</span>
+          ${q.openTeam ? `<button class="btn" data-act="open" style="padding:2px 10px;font-size:12px">${tt('업체 열기', '打开企业')}</button>` : ''}</div>
         ${user === ADMIN ? `<div style="font-size:12px;opacity:.7;margin-bottom:8px">${tt('담당', '负责人')}: ${sanitize(q.recipient)}</div>` : ''}
         ${q.issues.map(x => `<div style="border-left:3px solid #f59e0b;padding:6px 10px;margin:10px 0">
             <div style="font-weight:600">${sanitize(x.title)}</div>
@@ -75,7 +77,22 @@ function render() {
     o.querySelector('[data-act="close"]').onclick = close;
     o.querySelector('[data-act="later"]').onclick = () => { pos++; render(); };
     o.querySelector('[data-act="save"]').onclick = save;
+    const ob = o.querySelector('[data-act="open"]');
+    if (ob) ob.onclick = () => openRecord(q);
     o.classList.add('open');
+}
+
+// 업체 상세 입력창을 열고, 그 창이 닫히면 같은 건으로 팝업 복귀
+function openRecord(q) {
+    const isMed = q.openTeam === 'med';
+    const m = document.getElementById(isMed ? 'modal-med' : 'modal-cert');
+    close();
+    (isMed ? window.editMed : window.editCert)?.(q.recordId);
+    if (!m?.classList.contains('open')) return render();   // 열리지 않으면 팝업 그대로
+    const watch = new MutationObserver(() => {
+        if (!m.classList.contains('open')) { watch.disconnect(); render(); }
+    });
+    watch.observe(m, { attributes: true, attributeFilter: ['class'] });
 }
 
 async function save() {
