@@ -10,6 +10,7 @@ let dashChartInstance = null;
 export function renderDashboard() {
     const dbView = document.getElementById('view-dashboard');
     if (!dbView) return;
+    window.renderDashSchedCards?.();   // 상단 일정 숫자 카드 (내 일정 기준, 대기하지 않음)
 
     const state    = getState();
     const year     = getCurrentYear();

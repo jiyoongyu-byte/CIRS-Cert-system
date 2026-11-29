@@ -87,6 +87,29 @@ function _getMonthlyTarget(target) {
     });
 }
 
+// ── 상단 숫자 3개: 이번 달 실적 · 이번 달 달성률 · 연간 누적 달성률 (실적 = 오늘까지 날짜만) ──
+function _topNumbers(rows, actual, target, y) {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const isNow = y === Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+    let monthAct = 0;
+    rows.forEach(r => (r.billing || []).forEach((amt, i) => {
+        const d = (r.billingDates || [])[i] || '';
+        if (d && d <= today && d.slice(0, 7) === today.slice(0, 7))
+            monthAct += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
+    }));
+    const mTarget = _getMonthlyTarget(target);
+    const annual = mTarget.reduce((s, v) => s + v, 0);
+    const toDate = mTarget.slice(0, isNow ? m + 1 : 12).reduce((s, v) => s + v, 0);
+    const ytd = ['q1', 'q2', 'q3', 'q4'].reduce((s, q) => s + (actual[q] || 0), 0);   // 분기 카드와 같은 실적
+    const pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+    const card = (label, value, sub) => `<div class="stat-card"><div class="stat-label">${label}</div>
+        <div class="stat-value" style="font-size:18px">${value}</div><div style="font-size:11px;color:var(--text3);margin-top:4px">${sub}</div></div>`;
+    return `<div class="stat-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:20px">
+        ${card(`이번 달 실적${isNow ? ` (${m + 1}월)` : ''}`, isNow ? fmtM(monthAct) : '-', '오늘까지 입금일 기준')}
+        ${card('이번 달 달성률', isNow ? pc(monthAct, mTarget[m]) : '-', isNow ? `월 목표 ${fmtM(mTarget[m])} (분기 목표 ÷ 3)` : `${y}년은 지난 연도`)}
+        ${card(`${y}년 누적 달성률`, pc(ytd, annual), `연 목표 ${fmtM(annual)} 대비 · 같은 기간 목표 대비 ${pc(ytd, toDate)}`)}</div>`;
+}
+
 // ── 월별 실적 계산 (12개 배열) ─────────────────────────────────────
 function _getMonthlyActual(rows, y) {
     const monthly = Array(12).fill(0);
@@ -155,6 +178,8 @@ export function renderRevenue() {
     ensureRevYear(y);
 
     const { actual, target, rows, medRows, certRows } = _getActualTarget();
+    const annualWrap = document.getElementById('revAnnualWrap');
+    if (annualWrap) annualWrap.innerHTML = _topNumbers(rows, actual, target, y);
 
     // ── 분기 목표 카드 ────────────────────────────────────────────
     // 목표 입력: 해당 팀 소속자 + 지윤규(관리자)만. 전체 합산 탭은 열람 전용

@@ -3,7 +3,7 @@
 import { loadDataCheckInputs, loadBubbles, saveBubble, deleteBubble, woCreate, woLinkBubble, loadWorkOrders } from '../core/api.js';
 import { getState, getCurrentUser } from '../core/store.js';
 import { isClosed, installments, localToday } from '../core/schedule.js';
-import { sanitize, tt } from '../core/utils.js';
+import { sanitize, tt, toKRW, fmtM } from '../core/utils.js';
 
 const ADMIN = '지윤규', REP = '대표이사';
 const WO_OPEN = ['지시', '확인', '반려'];   // 수신자가 처리해야 하는 업무지시 상태
@@ -38,10 +38,10 @@ export async function renderMySchedule() {
 }
 
 // 화면에 보일 진행 중 품목 [{ it, rec }]
-function activeItems() {
+function activeItems(person = who) {
     return data.items
         .map(it => ({ it, rec: data.records[`${it.team}:${it.record_id}`] }))
-        .filter(x => x.rec && !isClosed(x.rec) && (who === '전체' || x.rec.manager === who))
+        .filter(x => x.rec && !isClosed(x.rec) && (person === '전체' || x.rec.manager === person))
         .sort((a, b) => (a.rec.client || '').localeCompare(b.rec.client || ''));
 }
 
@@ -87,8 +87,8 @@ function draw() {
     root.querySelectorAll('[data-wo]').forEach(x => x.onclick = () => window.nav?.('tasks', document.getElementById('nav-item-tasks')));
 }
 
-// 기한 순 목록: 지난 미처리 / 이번 주 / 이번 달 / 이후 3개월 / 최근 입금(30일)
-function agenda(list, today) {
+// 일정 항목 모으기 (내 일정 목록·대시보드 카드 공용). person: '전체' 또는 담당자 이름
+function collectEvents(list, today, person) {
     const ev = [];
     for (const { it, rec } of list) {
         const name = `${rec.client} · ${it.item_name || rec.product || rec.cert_type || ''}`;
@@ -98,14 +98,19 @@ function agenda(list, today) {
             if (!p.amount) continue;
             const amt = `${p.amount.toLocaleString()} ${p.currency}`;
             if (p.received) { if (p.received >= addDays(today, -30)) ev.push({ date: p.received, label: `${name} — ${tt('입금', '到账')} ${amt}`, tag: tt('입금', '到账'), item: it.id, paid: true }); }
-            else if (p.planned) ev.push({ date: p.planned, label: `${name} — ${tt('잔금 예정', '预计尾款')} ${amt}`, tag: tt('잔금', '尾款'), item: it.id });
+            else if (p.planned) ev.push({ date: p.planned, label: `${name} — ${tt('잔금 예정', '预计尾款')} ${amt}`, tag: tt('잔금', '尾款'), item: it.id, krw: toKRW(p.amount, p.currency, p.planned) });
         }
     }
     for (const t of getState().tasks || []) {
-        if (t.due && WO_OPEN.includes(t.status) && (who === '전체' || t.to === who))
+        if (t.due && WO_OPEN.includes(t.status) && (person === '전체' || t.to === person))
             ev.push({ date: t.due, label: `${t.from} → ${t.to}: ${String(t.content || '').split('\n')[0]}`, tag: tt('업무지시', '工作指示'), wo: true });
     }
-    ev.sort((a, b) => a.date.localeCompare(b.date));
+    return ev.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// 기한 순 목록: 지난 미처리 / 이번 주 / 이번 달 / 이후 3개월 / 최근 입금(30일)
+function agenda(list, today) {
+    const ev = collectEvents(list, today, who);
     const monthEnd = today.slice(0, 8) + String(new Date(+today.slice(0, 4), +today.slice(5, 7), 0).getDate()).padStart(2, '0');
     const groups = [
         [tt('지난 미처리', '已逾期'), e => !e.paid && e.date < today, 'var(--danger)'],
@@ -214,4 +219,28 @@ function collabForm(b, it, rec) {
     };
 }
 
+// 대시보드 숫자 카드: 이번 주 기한 · 이번 달 입금 예정 · 지연 건 (누르면 내 일정). 지윤규·대표이사는 전체, 직원은 본인
+export async function renderDashSchedCards() {
+    const el = document.getElementById('dashSchedCards');
+    if (!el) return;
+    const me = getCurrentUser(), person = (me === ADMIN || me === REP) ? '전체' : me, today = localToday();
+    try {
+        const [d, bubbles] = await Promise.all([loadDataCheckInputs(), loadBubbles()]);
+        data = { ...d, bubbles };
+    } catch (e) { console.warn('대시보드 일정 카드 로드 실패', e); el.innerHTML = ''; return; }
+    const ev = collectEvents(activeItems(person), today, person).filter(e => !e.paid);
+    const week = ev.filter(e => e.date >= today && e.date <= addDays(today, 6)).length;
+    const bal = ev.filter(e => e.krw != null && e.date >= today && e.date.slice(0, 7) === today.slice(0, 7));
+    const late = ev.filter(e => e.date < today).length;
+    const card = (label, value, sub, color) => `<div class="stat-card" style="cursor:pointer" data-go-sched>
+        <div class="stat-label">${label}</div><div class="stat-value" style="font-size:18px;color:${color}">${value}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">${sub}</div></div>`;
+    el.innerHTML = `<div class="stat-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
+        ${card(tt('이번 주 기한', '本周期限'), `${week}${tt('건', '件')}`, person === '전체' ? tt('전체', '全部') : sanitize(person), 'var(--warn)')}
+        ${card(tt('이번 달 입금 예정', '本月预计到账'), fmtM(bal.reduce((s, e) => s + e.krw, 0)), `${bal.length}${tt('건 · 원화 환산', '件 · 折合韩元')}`, 'var(--med)')}
+        ${card(tt('지연 건', '逾期'), `${late}${tt('건', '件')}`, tt('기한 지난 단계·업무지시·잔금', '逾期的阶段·指示·尾款'), late ? 'var(--danger)' : 'var(--text1)')}</div>`;
+    el.querySelectorAll('[data-go-sched]').forEach(x => x.onclick = () => window.nav?.('mySchedule', document.getElementById('nav-item-mysched')));
+}
+
 window.renderMySchedule = renderMySchedule;
+window.renderDashSchedCards = renderDashSchedCards;
