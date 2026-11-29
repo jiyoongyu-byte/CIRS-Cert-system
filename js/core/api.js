@@ -337,6 +337,7 @@ export async function loadWorkOrders() {
         id: r.id, type: r.type, team: r.team, priority: r.priority,
         from: r.from_name, to: r.to_name, date: r.order_date, due: r.due || '',
         content: r.content, project: r.project, status: r.status,
+        bubbleId: r.bubble_id || '',            // 협조요청이 연결된 단계 말풍선
         // completedDate: 작업수행완료(최종) 일자 — 대시보드·보고서의 '완료' 기준
         completedDate: r.status === '작업수행완료' ? (r.complete_date || r.order_date) : '',
         reportDate: r.complete_date || '',      // 수신자 처리완료 보고일
@@ -358,6 +359,7 @@ export const woUpdate = (id, a) => _rpc('wo_update', {
     p_due: a.due || null, p_content: a.content, p_project: a.project || '' });
 export const woTransition = (id, action, note = '') => _rpc('wo_transition', { p_id: id, p_action: action, p_note: note });
 export const woDelete = (id) => _rpc('wo_delete', { p_id: id });
+export const woLinkBubble = (id, bubbleId) => _rpc('wo_link_bubble', { p_id: id, p_bubble: bubbleId });   // 협조요청 ↔ 단계 말풍선
 
 // ── 담당자 확인 팝업 (contract_items 품목 + 업체 행 + data_checks 답변) ──
 export async function loadDataCheckInputs() {

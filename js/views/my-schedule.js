@@ -1,12 +1,16 @@
 // js/views/my-schedule.js — '내 일정': 진행 중 계약 품목별 단계 말풍선 흐름 + 기한 순 목록
 
-import { loadDataCheckInputs, loadBubbles, saveBubble, deleteBubble } from '../core/api.js';
+import { loadDataCheckInputs, loadBubbles, saveBubble, deleteBubble, woCreate, woLinkBubble, loadWorkOrders } from '../core/api.js';
 import { getState, getCurrentUser } from '../core/store.js';
 import { isClosed, installments, localToday } from '../core/schedule.js';
 import { sanitize, tt } from '../core/utils.js';
 
 const ADMIN = '지윤규', REP = '대표이사';
 const WO_OPEN = ['지시', '확인', '반려'];   // 수신자가 처리해야 하는 업무지시 상태
+const COLLAB_ST = { '지시': '수락 대기', '확인': '수행 중', '처리완료': '확인 대기', '반려': '재수행', '작업수행완료': '완료', '수신자미처리': '미처리' };
+// 말풍선에 연결된 협조요청 표시 (🤝 받는 사람·상태)
+const collabTags = b => (getState().tasks || []).filter(t => t.type === 'collab' && t.bubbleId === b.id)
+    .map(t => ` <span style="font-size:11px;opacity:.85">🤝${sanitize(t.to)}·${COLLAB_ST[t.status] || t.status}</span>`).join('');
 let data = null, who = '';
 
 const addDays = (d, n) => {
@@ -63,7 +67,7 @@ function draw() {
         const bs = data.bubbles.filter(b => b.item_id === it.id).sort((a, b) => a.seq - b.seq);
         const edit = canEdit(rec);
         const pills = bs.map((b, i) => `<span ${edit ? `data-bub="${b.id}"` : ''} style="display:inline-block;border:2px solid ${pillColor(b, today)};border-radius:14px;padding:3px 10px;margin:3px 0;font-size:12px;${edit ? 'cursor:pointer' : ''}">
-              ${i + 1}. ${sanitize(b.stage_name)}${b.due_date ? ` <span style="opacity:.75">${fmtD(b.due_date)}</span>` : ''} <span style="opacity:.6">(${b.status})</span></span>`).join(' → ');
+              ${i + 1}. ${sanitize(b.stage_name)}${b.due_date ? ` <span style="opacity:.75">${fmtD(b.due_date)}</span>` : ''} <span style="opacity:.6">(${b.status})</span>${collabTags(b)}</span>`).join(' → ');
         return `<div style="padding:10px 0;border-top:1px solid var(--border)">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px;cursor:pointer" data-open="${it.id}">${sanitize(rec.client)} · ${sanitize(it.item_name || rec.product || rec.cert_type || '')}
               <span style="font-weight:400;opacity:.6">(${sanitize(rec.manager || '')})</span></div>
@@ -145,7 +149,8 @@ function editBubble(b, itemId) {
         <div class="form-group"><label class="form-label">${tt('상태', '状态')}</label><select class="form-select" id="bb-status">${['대기', '진행', '완료'].map(s => `<option ${s === (b?.status || '대기') ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         <div class="form-group"><label class="form-label">${tt('순서', '顺序')}</label><input class="form-input" type="number" min="1" id="bb-seq" value="${b?.seq || nextSeq}"></div>
       </div><div id="bb-msg" style="color:var(--danger);font-size:12px;margin-top:8px"></div></div>
-      <div class="modal-footer">${b ? `<button class="btn" data-del style="margin-right:auto;color:var(--danger)">${tt('삭제', '删除')}</button>` : ''}
+      <div class="modal-footer">${b ? `<button class="btn" data-del style="margin-right:auto;color:var(--danger)">${tt('삭제', '删除')}</button>
+        <button class="btn" data-collab>🤝 ${tt('협조 요청', '协助请求')}</button>` : ''}
         <button class="btn" data-x>${tt('취소', '取消')}</button><button class="btn btn-primary" data-save>${tt('저장', '保存')}</button></div></div></div>`;
     document.body.appendChild(o);
     const msg = o.querySelector('#bb-msg');
@@ -162,11 +167,51 @@ function editBubble(b, itemId) {
         try { await saveBubble(row); o.remove(); renderMySchedule(); }
         catch (e) { console.warn('단계 저장 실패', e); msg.textContent = tt('저장 실패: ', '保存失败: ') + (e.message || e); }
     };
+    o.querySelector('[data-collab]')?.addEventListener('click', () => { o.remove(); collabForm(b, it, rec); });
     o.querySelector('[data-del]')?.addEventListener('click', async () => {
         if (!confirm(tt('이 단계를 삭제하시겠습니까?', '确定删除此阶段？'))) return;
         try { await deleteBubble(b.id); o.remove(); renderMySchedule(); }
         catch (e) { console.warn('단계 삭제 실패', e); msg.textContent = tt('삭제 실패: ', '删除失败: ') + (e.message || e); }
     });
+}
+
+// 단계 말풍선에서 협조요청 작성 → 기존 협조요청(업무지시서) 생성 후 말풍선에 연결
+function collabForm(b, it, rec) {
+    const S = window._staff, me = getCurrentUser();
+    const people = (S ? S.allActive() : []).filter(m => m !== me);
+    const o = document.createElement('div');
+    o.id = 'modal-bubble';
+    o.className = 'modal-overlay open';
+    o.innerHTML = `<div class="modal-wrapper"><div class="modal" style="max-width:460px">
+      <div class="modal-header"><span class="modal-title">🤝 ${tt('협조 요청', '协助请求')} — ${sanitize(rec.client)} · ${sanitize(b.stage_name)}</span><button class="modal-close" data-x>×</button></div>
+      <div class="modal-body"><div class="form-grid">
+        <div class="form-group"><label class="form-label">${tt('받는 사람', '接收人')}</label><select class="form-select" id="cr-to"><option value="">${tt('선택', '选择')}</option>
+          ${people.map(m => `<option value="${sanitize(m)}">${sanitize(S ? S.label(m) : m)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">${tt('기한', '期限')}</label><input class="form-input" type="date" id="cr-due" value="${b.due_date || ''}"></div>
+        <div class="form-group full"><label class="form-label">${tt('요청 내용', '请求内容')}</label><textarea class="form-textarea" id="cr-content" rows="4"></textarea></div>
+      </div><div style="font-size:12px;opacity:.7;margin-top:6px">${tt('업무지시서의 협조요청으로 등록되며, 수락 전이면 평일 오전 9시에 재촉 알림이 갑니다.', '将登记为工作指示单中的协助请求，未接受时工作日上午9点发送催办通知。')}</div>
+      <div id="cr-msg" style="color:var(--danger);font-size:12px;margin-top:8px"></div></div>
+      <div class="modal-footer"><button class="btn" data-x>${tt('취소', '取消')}</button><button class="btn btn-primary" data-send>${tt('요청', '发送')}</button></div></div></div>`;
+    document.body.appendChild(o);
+    const msg = o.querySelector('#cr-msg');
+    o.querySelectorAll('[data-x]').forEach(x => x.onclick = () => o.remove());
+    o.querySelector('[data-send]').onclick = async () => {
+        const to = o.querySelector('#cr-to').value, body = o.querySelector('#cr-content').value.trim();
+        if (!to || !body) { msg.textContent = tt('받는 사람과 요청 내용을 입력해 주세요.', '请填写接收人和请求内容。'); return; }
+        const item = it.item_name || rec.product || rec.cert_type || '';
+        try {
+            const id = await woCreate({
+                to, type: 'collab', team: it.team === 'med' ? '의료기기팀' : '제품환경인증팀', priority: '일반',
+                due: o.querySelector('#cr-due').value, project: `${rec.client} · ${item}`,
+                content: sanitize(`[${rec.client} · ${item} / ${b.stage_name}]\n${body}`),
+            });
+            await woLinkBubble(id, b.id);
+            o.remove();
+            getState().tasks = await loadWorkOrders();
+            window.updateTaskBadge?.();
+            renderMySchedule();
+        } catch (e) { console.warn('협조 요청 실패', e); msg.textContent = tt('요청 실패: ', '请求失败: ') + (e.message || e); }
+    };
 }
 
 window.renderMySchedule = renderMySchedule;
