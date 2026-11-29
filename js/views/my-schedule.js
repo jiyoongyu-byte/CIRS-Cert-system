@@ -112,7 +112,8 @@ function agenda(list, today) {
     ];
     const row = (e, color) => `<div style="display:flex;gap:10px;padding:5px 0;font-size:12px;cursor:pointer" ${e.wo ? 'data-wo="1"' : `data-open="${e.item}"`}>
         <span style="min-width:44px;color:${color || 'var(--text2)'}">${fmtD(e.date)}</span>
-        <span class="badge badge-gray" style="font-size:10px">${e.tag}</span><span>${sanitize(e.label)}</span></div>`;
+        <span class="badge badge-gray" style="font-size:10px">${e.tag}</span>
+        <span>${e.wo ? e.label.replace(/</g, '&lt;').replace(/>/g, '&gt;') : sanitize(e.label)}</span></div>`;   // 업무지시 본문은 저장 시 이미 정화됨(업무지시서 화면과 동일 처리)
     const html = groups.map(([title, fn, color]) => {
         const xs = ev.filter(fn);
         return xs.length ? `<div style="margin:10px 0 4px;font-size:12px;font-weight:700;color:${color || 'var(--text1)'}">${title} (${xs.length})</div>${xs.map(e => row(e, color)).join('')}` : '';
