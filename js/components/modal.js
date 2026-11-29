@@ -34,6 +34,15 @@ const _bGrid = p => p === 'm' ? 'medBillingGrid' : 'certBillingGrid';
 const _bTotal = p => p === 'm' ? 'medBillingTotal' : 'certBillingTotal';
 const _bCount = p => document.querySelectorAll(`#${_bGrid(p)} .billing-item`).length;
 
+// 의료기기 입력 창의 시작 날짜 칸 이름: 계약 건 '계약일', 상담 건 '상담일' (언어 전환에도 유지)
+function setMedDateLabel(isContract) {
+    const l = document.getElementById('m-startdate')?.previousElementSibling;
+    if (!l) return;
+    l.dataset.ko = isContract ? '계약일' : '상담일';
+    l.dataset.zh = isContract ? '合同日期' : '咨询日期';
+    l.textContent = document.documentElement.lang === 'zh' ? l.dataset.zh : l.dataset.ko;
+}
+
 // ── 공통 닫기 ────────────────────────────────────────────────────
 export function closeModal(id) {
     document.getElementById('modal-' + id)?.classList.remove('open');
@@ -210,6 +219,7 @@ export function openMedModal(type) {
     });
     const q = document.getElementById('medQuoteSection');   // 계약 건에는 '상담 진행' 불필요
     if (q) q.style.display = isContract ? 'none' : '';
+    setMedDateLabel(isContract);
 }
 
 export const MED_STAGES = {
@@ -281,6 +291,7 @@ export function editMed(id) {
     });
     const q = document.getElementById('medQuoteSection');   // 계약 건에는 '상담 진행' 불필요
     if (q) q.style.display = r.recordType === 'contract' ? 'none' : '';
+    setMedDateLabel(r.recordType === 'contract');
 }
 
 // ── 인증팀 모달 ──────────────────────────────────────────────────
