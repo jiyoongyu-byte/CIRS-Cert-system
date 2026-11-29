@@ -135,7 +135,7 @@ export function renderMedContract() {
     }
 
     tbody.innerHTML = data.map((r, i) => {
-        return `<tr>
+        return `<tr data-id="${r.id}" title="${tt('칸을 더블클릭하면 수정', '双击单元格修改')}">
             <td>${i + 1}</td>
             <td class="client-name" style="white-space:normal;word-break:break-word;max-width:160px">${sanitize(r.client)}</td>
             <td style="white-space:normal;word-break:break-word;max-width:110px">${sanitize(r.grade || '')}</td>
@@ -288,7 +288,7 @@ export function renderCertContract() {
 
     tbody.innerHTML = data.map((r, i) => {
         const itemCol = [certLabel(r), r.etcMemo].filter(Boolean).join(' / ');
-        return `<tr>
+        return `<tr data-id="${r.id}" title="${tt('칸을 더블클릭하면 수정', '双击单元格修改')}">
             <td>${i + 1}</td>
             <td class="client-name" style="white-space:normal;word-break:break-word;max-width:160px">${sanitize(r.client)}</td>
             <td style="white-space:normal;word-break:break-word;max-width:160px">${sanitize(itemCol)}</td>
