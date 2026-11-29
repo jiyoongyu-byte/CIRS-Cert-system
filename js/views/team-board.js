@@ -56,10 +56,10 @@ function fmtRemain(r, contractDate) {
     const cur = r.amountCurrency || 'KRW';
     const { paid } = paidInContractCurrency(r);
     const remain = Number(r.amount || 0) - paid;
-    const color  = remain > 0 ? 'var(--warn)' : 'var(--text3)';
+    const color  = remain < -0.5 ? 'var(--danger)' : remain > 0 ? 'var(--warn)' : 'var(--text3)';   // 음수(입금 초과) 빨강
     const warn   = hasMissingRate(r, contractDate)
         ? '<br><span style="font-size:11px;color:var(--danger);font-weight:600" title="상단 환율 표시를 눌러 해당 분기 환율을 입력하세요">⚠ 환율 미설정</span>' : '';
-    return `<td style="text-align:right;white-space:nowrap;color:${color};font-weight:600">${fmt(Math.round(remain))} ${cur}${warn}</td>`;
+    return `<td style="text-align:right;white-space:nowrap;color:${color};font-weight:600"${remain < -0.5 ? ' title="입금 초과 — 계약금액·차수 금액을 확인하세요"' : ''}>${fmt(Math.round(remain))} ${cur}${warn}</td>`;
 }
 
 // ── 상태 배지 ────────────────────────────────────────────────────

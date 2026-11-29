@@ -154,7 +154,8 @@ export function calcBilling(p, tId) {
         `<span>계약총액 <strong>${contractLabel}</strong></span>` +
         `<span>수입합계 <strong>${paidLabel}</strong></span>` +
         warnHtml +
-        `<span class="billing-remain">잔액 <strong>${remainLabel}</strong></span>`;
+        `<span class="billing-remain">잔액 <strong${(tCur === 'KRW' ? tKRW - bKRW : tAmt - bOrig) < 0
+            ? ' style="color:var(--danger)" title="입금 초과 — 계약금액·차수 금액을 확인하세요"' : ''}>${remainLabel}</strong></span>`;   // 음수 잔액 빨강
 }
 
 export function getBillingValues(p) {

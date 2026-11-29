@@ -191,7 +191,7 @@ function renderActiveProjects(allContracts, showMoney) {
                         : ' · ' + dueDate) : ''}
                 </div>
             </div>
-            <div style="font-size:11px;text-align:right;color:${remain > 0 ? 'var(--warn)' : 'var(--text3)'};font-weight:600;white-space:nowrap;flex-shrink:0">
+            <div style="font-size:11px;text-align:right;color:${remain < -0.5 ? 'var(--danger)' : remain > 0 ? 'var(--warn)' : 'var(--text3)'};font-weight:600;white-space:nowrap;flex-shrink:0">
                 ${showMoney ? fmt(Math.round(remain)) : '***'}
             </div>
         </div>`;

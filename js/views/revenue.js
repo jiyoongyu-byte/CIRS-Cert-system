@@ -266,7 +266,7 @@ export function renderRevenue() {
                     <td style="text-align:right;white-space:nowrap">${fmt(r.amount || 0)} ${_cur}${
                         _cur !== 'KRW' ? `<br><span style="font-size:11px;color:var(--text3)">(${fmt(total)} KRW)</span>` : ''}</td>
                     <td style="text-align:right;white-space:nowrap;color:var(--success);font-weight:700">${fmt(Math.round(paid))} KRW</td>
-                    <td style="text-align:right;white-space:nowrap;color:${remainOrig > 0 ? 'var(--warn)' : 'var(--text3)'}">${fmt(Math.round(remainOrig))} ${_cur}</td>
+                    <td style="text-align:right;white-space:nowrap;color:${remainOrig < -0.5 ? 'var(--danger)' : remainOrig > 0 ? 'var(--warn)' : 'var(--text3)'}">${fmt(Math.round(remainOrig))} ${_cur}</td>
                     <td>${r.manager || ''}</td>
                 </tr>`;
             }).join('');
