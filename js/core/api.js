@@ -358,3 +358,25 @@ export const woUpdate = (id, a) => _rpc('wo_update', {
     p_due: a.due || null, p_content: a.content, p_project: a.project || '' });
 export const woTransition = (id, action, note = '') => _rpc('wo_transition', { p_id: id, p_action: action, p_note: note });
 export const woDelete = (id) => _rpc('wo_delete', { p_id: id });
+
+// ── 담당자 확인 팝업 (contract_items 품목 + 업체 행 + data_checks 답변) ──
+export async function loadDataCheckInputs() {
+    const client = initSb(); if (!client) return null;
+    const [i, m, c, d] = await Promise.all([
+        client.from('contract_items').select('*'),
+        client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived'),
+        client.from('cert_records').select('id,client,manager,cert_type,stage,issue_date,archived'),
+        client.from('data_checks').select('*'),
+    ]);
+    const err = i.error || m.error || c.error || d.error;
+    if (err) throw err;
+    const records = {};
+    (m.data || []).forEach(r => { records[`med:${r.id}`] = r; });
+    (c.data || []).forEach(r => { records[`cert:${r.id}`] = r; });
+    return { items: i.data || [], records, checks: d.data || [] };
+}
+export async function saveDataChecks(rows) {
+    const client = initSb(); if (!client) throw new Error('DB 연결 실패');
+    const { error } = await client.from('data_checks').upsert(rows);
+    if (error) throw error;
+}

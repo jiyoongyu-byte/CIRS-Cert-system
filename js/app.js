@@ -7,6 +7,7 @@ import { initSb, resetPw, authSignIn, authSignOut, authGetSession, authVerifyPas
 import { tt } from './core/utils.js';
 import * as rates from './core/rates.js';
 import * as staffMod from './core/staff.js';   // 구성원 명단 (staff 테이블)
+import { showDataChecks } from './components/check-modal.js';   // 담당자 데이터 확인 팝업
 window._rates = rates;   // utils.getRates()가 참조
 
 const SUPER_ADMIN  = '지윤규';
@@ -351,6 +352,7 @@ async function _enterApp(user) {
 
     nav('dashboard');
     window.updateTaskBadge?.();   // 업무지시서 처리 대기 배지
+    showDataChecks(user);         // 담당 품목 데이터 확인 팝업 (대기하지 않음)
 }
 
 export async function doLogout() {
