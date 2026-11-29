@@ -91,6 +91,16 @@ export function findIssues(items, records) {
                 tt('통화 선택을 잘못한 것인가요?', '是否选错了币种？'),
             ]);
         }
+        // 의료기기 최초계약일 1회 확인: 예전 입력 창에서 이 칸이 '상담일'로 표시돼 상담일이 들어갔을 수 있음 (2026-11-30)
+        if (it.team === 'med' && rec?.first_contract_date) {
+            const d = String(rec.first_contract_date).slice(0, 10);
+            out.push({ ...base, fingerprint: 'fc:' + d, rule: 'first_contract',
+                title: tt(`최초계약일 ${d} — 계약서 날짜가 맞나요?`, `首次合同日 ${d} — 是否与合同日期一致？`),
+                questions: [
+                    tt("예전 입력 창에서 이 날짜 칸이 '상담일'로 표시됐습니다. 계약서 날짜와 같으면 '정상임'을 골라 주세요.", "以前录入窗口中该日期栏显示为“咨询日期”。如与合同日期一致，请选择“正常”。"),
+                    tt("상담일을 넣었던 것이면 '기타'를 고르고 메모에 실제 계약일(YYYY-MM-DD)과 상담일을 적어 주세요. 최초계약일은 잠금 상태라 관리자가 일괄 수정합니다.", "如填的是咨询日期，请选择“其他”，并在备注中填写实际合同日(YYYY-MM-DD)和咨询日期。首次合同日已锁定，将由管理员统一修改。"),
+                ] });
+        }
     }
     return out;
 }

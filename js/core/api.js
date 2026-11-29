@@ -342,7 +342,7 @@ export async function loadDataCheckInputs() {
     const client = initSb(); if (!client) return null;
     const [i, m, c, d] = await Promise.all([
         client.from('contract_items').select('*'),
-        client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived'),
+        client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived,first_contract_date'),
         client.from('cert_records').select('id,client,manager,cert_type,stage,issue_date,archived'),
         client.from('data_checks').select('*'),
     ]);
