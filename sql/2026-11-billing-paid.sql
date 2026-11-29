@@ -1,5 +1,5 @@
 -- sql/2026-11-billing-paid.sql — 차수별 '입금 확인' 칸 추가 (수입 실적 = 입금 확인된 차수, 입금일 기준, 오늘까지)
--- 상태: 미적용 (승인 후 Supabase 적용)
+-- 상태: 2026-11-30 Supabase 적용 (이사님 승인), 조회로 입금됨 70개 확인
 -- 1) med_records·cert_records.billing_paid (jsonb, 차수별 true/false)
 -- 2) 기존 값: 금액이 있고 날짜가 오늘(한국 시간) 이하인 차수 = 입금됨(true) → 적용 시점의 실적 숫자 그대로 유지
 -- 3) 품목 동기화 트리거: contract_items.billing_received = 입금 확인된 차수의 날짜(오늘 이하)만
