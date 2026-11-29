@@ -113,10 +113,12 @@ function _topNumbers(rows, actual, target, y) {
 // ── 월별 실적 계산 (12개 배열) ─────────────────────────────────────
 function _getMonthlyActual(rows, y) {
     const monthly = Array(12).fill(0);
+    const today = new Date().toLocaleDateString('sv-SE');
     rows.forEach(r => {
         (r.billing || []).forEach((amt, i) => {
             const d = (r.billingDates || [])[i];
             if (!d || new Date(d).getFullYear() !== y) return;
+            if (d > today) return;   // 미래 예정일은 실적에서 제외 (분기 카드·상단 숫자와 같은 기준)
             const m = new Date(d).getMonth();
             monthly[m] += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
