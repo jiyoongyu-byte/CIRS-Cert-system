@@ -97,6 +97,7 @@ function draw() {
     root.querySelectorAll('[data-add]').forEach(x => x.onclick = () => editBubble(null, x.dataset.add));
     root.querySelectorAll('[data-tpl]').forEach(x => x.onclick = () => loadDefaultStages(x.dataset.tpl));
     root.querySelectorAll('[data-open]').forEach(x => x.onclick = () => openItem(x.dataset.open));
+    root.querySelectorAll('[data-rec]').forEach(x => x.onclick = () => { const [team, id] = x.dataset.rec.split(':'); (team === 'med' ? window.editMed : window.editCert)?.(id); });
     root.querySelectorAll('[data-wo]').forEach(x => x.onclick = () => window.nav?.('tasks', document.getElementById('nav-item-tasks')));
 }
 
@@ -144,12 +145,12 @@ function agenda(list, today) {
         [tt('이후 3개월', '之后3个月'), e => !e.paid && e.date > monthEnd && e.date > addDays(today, 6) && e.date <= addDays(today, 90)],
         [tt('최근 입금 (30일)', '最近到账（30天）'), e => e.paid, 'var(--success)'],
     ];
-    // 갱신 줄: 누르면 기존 '상담 등록'(갱신 상담 입력 창 → 저장 시 등록 표시)과 같은 동작, 대표이사는 보기만
-    const renewAttr = e => getCurrentUser() === REP ? '' : `onclick="window.renewConsult?.('${e.renew.team}','${e.renew.id}')" title="${tt('눌러서 갱신 상담 등록', '点击登记续期咨询')}"`;
-    const row = (e, color) => `<div style="display:flex;gap:10px;padding:5px 0;font-size:12px;cursor:pointer" ${e.wo ? 'data-wo="1"' : e.renew ? renewAttr(e) : `data-open="${e.item}"`}>
+    // 갱신 줄: 줄을 누르면 다른 줄처럼 계약 수정 창, 갱신 상담 등록은 줄 끝 버튼(대표이사는 미표시)
+    const renewBtn = e => getCurrentUser() === REP ? '' : ` <button class="btn btn-sm" style="padding:1px 8px;font-size:11px" onclick="event.stopPropagation();window.renewConsult?.('${e.renew.team}','${e.renew.id}')">${tt('갱신 상담 등록', '登记续期咨询')}</button>`;
+    const row = (e, color) => `<div style="display:flex;gap:10px;padding:5px 0;font-size:12px;cursor:pointer;align-items:center" ${e.wo ? 'data-wo="1"' : e.renew ? `data-rec="${e.renew.team}:${e.renew.id}"` : `data-open="${e.item}"`}>
         <span style="min-width:44px;color:${color || 'var(--text2)'}">${fmtD(e.date)}</span>
         <span class="badge badge-gray" style="font-size:10px">${e.tag}</span>
-        <span>${e.wo ? e.label.replace(/</g, '&lt;').replace(/>/g, '&gt;') : sanitize(e.label)}</span></div>`;   // 업무지시 본문은 저장 시 이미 정화됨(업무지시서 화면과 동일 처리)
+        <span>${e.wo ? e.label.replace(/</g, '&lt;').replace(/>/g, '&gt;') : sanitize(e.label)}</span>${e.renew ? renewBtn(e) : ''}</div>`;   // 업무지시 본문은 저장 시 이미 정화됨(업무지시서 화면과 동일 처리)
     const html = groups.map(([title, fn, color]) => {
         const xs = ev.filter(fn);
         return xs.length ? `<div style="margin:10px 0 4px;font-size:12px;font-weight:700;color:${color || 'var(--text1)'}">${title} (${xs.length})</div>${xs.map(e => row(e, color)).join('')}` : '';
