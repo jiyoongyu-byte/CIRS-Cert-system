@@ -2,6 +2,7 @@
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
 import { fmt, fmtM, tt, sanitize, toKRW, getRates, getRatesFor, isPaid } from '../core/utils.js';
+import { yearPicker } from '../components/year-picker.js';   // 연도 선택 팝업
 
 const getBody = id => {
     const t = document.getElementById(id);
@@ -236,6 +237,7 @@ function doneYear(selId) {
     }
     // 사이드바 연도가 바뀌면 그 연도로 다시 맞춤
     if (sel.dataset.sync !== String(y)) { sel.value = y; sel.dataset.sync = y; }
+    yearPicker(selId);
     return sel.value === 'all' ? null : parseInt(sel.value);
 }
 

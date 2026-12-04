@@ -1,4 +1,4 @@
-// js/views/alerts.js — 로그인 직후 팝업: ① 계약일 누락 계약 건 ② 인증 갱신(만료 9개월 이내) 대상
+// js/views/alerts.js — 로그인 직후 팝업: ① 계약일 누락 계약 건 ② 인증 갱신 대상 (만료 9개월 전이 속한 달부터, 담당자·지윤규에게만)
 // 만료일 = 입력된 만료일, 없으면 인증서 발급일 + 갱신 주기. 갱신 상담을 등록한 건은 제외.
 
 import { getState, getCurrentUser } from '../core/store.js';
@@ -15,13 +15,14 @@ export function expireOf(r) {
     return addUTC(r.issuedate, d => d.setUTCFullYear(d.getUTCFullYear() + n));
 }
 
-export function collectAlerts(state, today) {
-    const lim = addUTC(today, d => d.setUTCMonth(d.getUTCMonth() + 9));
+export function collectAlerts(state, today, me = getCurrentUser()) {
+    // 기준 = 이번 달이 '만료 9개월 전이 속한 달' 이후인 건 → 만료일 ≤ (이번 달 + 9개월)의 말일
+    const lim = addUTC(today, d => { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 10); d.setUTCDate(0); });
     const all = [...(state.med || []).map(r => ({ ...r, team: 'med' })), ...(state.cert || []).map(r => ({ ...r, team: 'cert' }))]
         .filter(r => r.recordType === 'contract' && r.status !== '취소');
     const missing = all.filter(r => !(r.team === 'med' ? r.startdate : r.contractdate));
     const renew = all.map(r => ({ ...r, exp: expireOf(r) }))
-        .filter(r => r.exp && r.exp <= lim && !r.renewConsulted)
+        .filter(r => r.exp && r.exp <= lim && !r.renewConsulted && (me === '지윤규' || r.manager === me))
         .sort((a, b) => a.exp.localeCompare(b.exp));
     return { missing, renew };
 }
@@ -36,7 +37,7 @@ export function showDataAlert() {
     const row = h => `<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">${h}</div>`;
     const miss = missing.length ? `<div style="margin-bottom:14px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">📅 계약일 누락 (${missing.length}건)</div>
         ${missing.map(r => row(`<b>${esc(r.client)}</b> 업체 계약일 누락 <span style="color:var(--text3)">(${r.team === 'med' ? '의료기기팀' : '제품환경인증팀'})</span>`)).join('')}</div>` : '';
-    const ren = renew.length ? `<div style="margin-bottom:14px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">🔔 인증 갱신 대상 — 만료 9개월 이내 (${renew.length}건)</div>
+    const ren = renew.length ? `<div style="margin-bottom:14px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">🔔 인증 갱신 대상 — 만료 9개월 전 도래 (${renew.length}건)</div>
         ${renew.map(r => row(`<b>${esc(r.client)}</b> · 만료 ${r.exp}${r.exp < today ? ' <span style="color:var(--danger)">(만료됨)</span>' : ''}
             ${canAct ? `<button class="btn btn-sm" style="float:right" onclick="renewConsult('${r.team}','${esc(r.id)}')">상담 등록</button>` : ''}`)).join('')}</div>` : '';
 
