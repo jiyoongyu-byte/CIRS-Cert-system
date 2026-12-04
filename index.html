@@ -414,7 +414,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-medDone">
-  <div class="section-head"><span class="section-title">의료기기 · 완료대장</span></div>
+  <div class="section-head"><span class="section-title">의료기기 · 완료대장</span><select class="form-select" id="medDoneYear" style="width:auto" onchange="renderMedDone()"></select></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="medDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>업무유형</th><th>품목</th>
@@ -424,7 +424,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-certDone">
-  <div class="section-head"><span class="section-title">제품인증 · 완료대장</span></div>
+  <div class="section-head"><span class="section-title">제품인증 · 완료대장</span><select class="form-select" id="certDoneYear" style="width:auto" onchange="renderCertDone()"></select></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>인증종류</th><th>품목명</th>
