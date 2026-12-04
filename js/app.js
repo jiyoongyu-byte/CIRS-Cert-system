@@ -12,6 +12,12 @@ import { startNotifyPanel, stopNotifyPanel } from './components/notify-panel.js'
 import { showHandover } from './components/handover-modal.js';   // 퇴사·전출자 업무 이관 팝업 (지윤규)
 window._rates = rates;   // utils.getRates()가 참조
 
+// 날짜 입력 연도 4자리 제한: max 미지정 시 크롬이 6자리 연도를 허용하므로, 포커스 시 max를 지정 (동적 생성 칸 포함)
+document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (el.type === 'date' && !el.max) el.max = '9999-12-31';
+});
+
 const SUPER_ADMIN  = '지윤규';
 const ADMIN_USERS  = ['지윤규','엄태호','유재용'];
 const REP_USER     = '대표이사';
@@ -326,7 +332,8 @@ async function _enterApp(user) {
     ['yearSelect', 'rep-year'].forEach(id => {
         const sel = document.getElementById(id);
         if (sel && !sel.options.length) {
-            for (let i = curY + 2; i >= 2020; i--) {
+            const top = id === 'yearSelect' ? 2050 : curY + 2;   // 사이드바는 2050년까지
+            for (let i = top; i >= 2020; i--) {
                 const o = document.createElement('option');
                 o.value = i; o.textContent = i + '년';
                 if (i === curY) o.selected = true;
@@ -380,6 +387,16 @@ export function changeYear() {
     // window._currentView를 우선 사용 (nav()에서 확실히 세팅됨)
     const v = window._currentView || getCurrentView?.() || 'dashboard';
     renderView(v);
+}
+
+// 연도 선택 ◀▶ 버튼: 1년씩 이동 ('전체' 상태면 사이드바 연도에서 시작), 범위 밖이면 무시
+export function shiftYearSel(id, d) {
+    const sel = document.getElementById(id);
+    const v = parseInt(sel?.value);
+    const next = String(isNaN(v) ? getCurrentYear() : v + d);
+    if (!sel || ![...sel.options].some(o => o.value === next)) return;
+    sel.value = next;
+    sel.dispatchEvent(new Event('change'));
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -613,6 +630,7 @@ window.resetAutoLogout  = resetAutoLogout;
 window.setIdleTimeout   = setIdleTimeout;
 window.nav              = nav;
 window.changeYear       = changeYear;
+window.shiftYearSel     = shiftYearSel;
 window.openRateModal    = openRateModal;
 window.renderRateRows   = renderRateRows;
 window.saveRateRows     = saveRateRows;

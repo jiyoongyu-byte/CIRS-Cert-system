@@ -226,16 +226,29 @@ export function renderMedConsult() {
     }
 }
 
+// ── 완료대장 연도 선택: 사이드바 연도를 기본으로 따르고, '전체' 선택 시 null 반환 ──
+function doneYear(selId) {
+    const y = getCurrentYear(), sel = document.getElementById(selId);
+    if (!sel) return y;
+    if (!sel.options.length) {
+        sel.innerHTML = `<option value="all">${tt('전체', '全部')}</option>` +
+            [...document.querySelectorAll('#yearSelect option')].map(o => `<option value="${o.value}">${o.textContent}</option>`).join('');
+    }
+    // 사이드바 연도가 바뀌면 그 연도로 다시 맞춤
+    if (sel.dataset.sync !== String(y)) { sel.value = y; sel.dataset.sync = y; }
+    return sel.value === 'all' ? null : parseInt(sel.value);
+}
+
 // ── 의료기기팀 완료대장 (status='완료' 건만) ──────────────────────
 export function renderMedDone() {
     const tbody = getBody('medDoneTable');
     if (!tbody) return;
 
     const state = getState();
-    const year  = getCurrentYear();
+    const year  = doneYear('medDoneYear');   // null = 전체 연도
 
     const data = (state.med || []).filter(x =>
-        x.year === year && x.recordType === 'contract' && x.status === '완료'
+        (year === null || x.year === year) && x.recordType === 'contract' && x.status === '완료'
     );
 
     if (!data.length) {
@@ -379,10 +392,10 @@ export function renderCertDone() {
     if (!tbody) return;
 
     const state = getState();
-    const year  = getCurrentYear();
+    const year  = doneYear('certDoneYear');   // null = 전체 연도
 
     const data = (state.cert || []).filter(x =>
-        x.year === year && x.recordType === 'contract' && x.stage === '완료'
+        (year === null || x.year === year) && x.recordType === 'contract' && x.stage === '완료'
     );
 
     if (!data.length) {
