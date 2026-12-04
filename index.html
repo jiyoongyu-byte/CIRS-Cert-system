@@ -33,6 +33,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text1);font-size:1
 .dot-med{background:var(--med)}.dot-cert{background:var(--cert)}.dot-all{background:#BBB}
 .sidebar-bottom{padding:16px 24px;border-top:1px solid #E8E8E8;display:flex;flex-direction:column;gap:10px}
 .sidebar-bottom label{font-size:10px;color:#888;font-weight:600;display:block;margin-bottom:4px}
+.yr-nav{display:flex;gap:4px;align-items:center}.yr-nav select{flex:1;min-width:0}.yr-btn{border:1px solid #DDD;background:#F8F9FA;color:#333;border-radius:8px;padding:7px 9px;font-size:12px;cursor:pointer}
 .sidebar-bottom select,.yr-sel{background:#F8F9FA;border:1px solid #DDD;color:#333;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600;width:100%;cursor:pointer;outline:none}
 .btn-settings{width:100%;background:#F8F9FA;border:1px solid #DDD;color:#555;border-radius:8px;padding:9px;font-size:12px;font-weight:600;cursor:pointer;}
 .main{flex:1;overflow-y:auto;display:flex;flex-direction:column;position:relative}
@@ -211,7 +212,7 @@ input[type=date]{color-scheme:dark}
     <div class="nav-item" id="nav-item-mreport" onclick="nav('monthlyReport',this)"><span class="dot dot-all"></span><span data-ko="월간 실적보고" data-zh="月度业绩报告">월간 실적보고</span></div>
   </div>
   <div class="sidebar-bottom">
-    <div><label data-ko="기준 연도" data-zh="基准年份">기준 연도</label><select class="yr-sel" id="yearSelect" onchange="changeYear()"></select></div>
+    <div><label data-ko="기준 연도" data-zh="基准年份">기준 연도</label><div class="yr-nav"><button class="yr-btn" title="이전 연도" onclick="shiftYearSel('yearSelect',-1)">◀</button><select class="yr-sel" id="yearSelect" onchange="changeYear()"></select><button class="yr-btn" title="다음 연도" onclick="shiftYearSel('yearSelect',1)">▶</button></div></div>
     <button class="btn-settings" onclick="openSettings()"><span data-ko="⚙ 설정 / 비밀번호 변경" data-zh="⚙ 设置 / 修改密码">⚙ 설정 / 비밀번호 변경</span></button>
     <button class="btn-settings" onclick="doLogout()"><span data-ko="로그아웃" data-zh="退出登录">로그아웃</span></button>
   </div>
@@ -414,7 +415,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-medDone">
-  <div class="section-head"><span class="section-title">의료기기 · 완료대장</span><select class="form-select" id="medDoneYear" style="width:auto" onchange="renderMedDone()"></select></div>
+  <div class="section-head"><span class="section-title">의료기기 · 완료대장</span><div class="yr-nav"><button class="yr-btn" title="이전 연도" onclick="shiftYearSel('medDoneYear',-1)">◀</button><select class="form-select" id="medDoneYear" style="width:auto" onchange="renderMedDone()"></select><button class="yr-btn" title="다음 연도" onclick="shiftYearSel('medDoneYear',1)">▶</button></div></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="medDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>업무유형</th><th>품목</th>
@@ -424,7 +425,7 @@ input[type=date]{color-scheme:dark}
 </div>
 
 <div class="view" id="view-certDone">
-  <div class="section-head"><span class="section-title">제품인증 · 완료대장</span><select class="form-select" id="certDoneYear" style="width:auto" onchange="renderCertDone()"></select></div>
+  <div class="section-head"><span class="section-title">제품인증 · 완료대장</span><div class="yr-nav"><button class="yr-btn" title="이전 연도" onclick="shiftYearSel('certDoneYear',-1)">◀</button><select class="form-select" id="certDoneYear" style="width:auto" onchange="renderCertDone()"></select><button class="yr-btn" title="다음 연도" onclick="shiftYearSel('certDoneYear',1)">▶</button></div></div>
   <div class="card"><div class="card-body" style="padding:0"><div class="table-wrap"><table id="certDoneTable">
     <thead><tr>
       <th>순번</th><th>업체명</th><th>인증종류</th><th>품목명</th>

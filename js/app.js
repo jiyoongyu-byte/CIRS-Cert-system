@@ -332,7 +332,8 @@ async function _enterApp(user) {
     ['yearSelect', 'rep-year'].forEach(id => {
         const sel = document.getElementById(id);
         if (sel && !sel.options.length) {
-            for (let i = curY + 2; i >= 2020; i--) {
+            const top = id === 'yearSelect' ? 2050 : curY + 2;   // 사이드바는 2050년까지
+            for (let i = top; i >= 2020; i--) {
                 const o = document.createElement('option');
                 o.value = i; o.textContent = i + '년';
                 if (i === curY) o.selected = true;
@@ -386,6 +387,16 @@ export function changeYear() {
     // window._currentView를 우선 사용 (nav()에서 확실히 세팅됨)
     const v = window._currentView || getCurrentView?.() || 'dashboard';
     renderView(v);
+}
+
+// 연도 선택 ◀▶ 버튼: 1년씩 이동 ('전체' 상태면 사이드바 연도에서 시작), 범위 밖이면 무시
+export function shiftYearSel(id, d) {
+    const sel = document.getElementById(id);
+    const v = parseInt(sel?.value);
+    const next = String(isNaN(v) ? getCurrentYear() : v + d);
+    if (!sel || ![...sel.options].some(o => o.value === next)) return;
+    sel.value = next;
+    sel.dispatchEvent(new Event('change'));
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -619,6 +630,7 @@ window.resetAutoLogout  = resetAutoLogout;
 window.setIdleTimeout   = setIdleTimeout;
 window.nav              = nav;
 window.changeYear       = changeYear;
+window.shiftYearSel     = shiftYearSel;
 window.openRateModal    = openRateModal;
 window.renderRateRows   = renderRateRows;
 window.saveRateRows     = saveRateRows;
