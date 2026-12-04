@@ -12,6 +12,12 @@ import { startNotifyPanel, stopNotifyPanel } from './components/notify-panel.js'
 import { showHandover } from './components/handover-modal.js';   // 퇴사·전출자 업무 이관 팝업 (지윤규)
 window._rates = rates;   // utils.getRates()가 참조
 
+// 날짜 입력 연도 4자리 제한: max 미지정 시 크롬이 6자리 연도를 허용하므로, 포커스 시 max를 지정 (동적 생성 칸 포함)
+document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (el.type === 'date' && !el.max) el.max = '9999-12-31';
+});
+
 const SUPER_ADMIN  = '지윤규';
 const ADMIN_USERS  = ['지윤규','엄태호','유재용'];
 const REP_USER     = '대표이사';
