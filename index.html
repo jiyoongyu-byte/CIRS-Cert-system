@@ -247,6 +247,7 @@ input[type=date]{color-scheme:dark}
     </div>
     <div class="card" id="dashBottleneckBox" style="display:none; border:1px solid var(--danger); border-left:4px solid var(--danger);"><div class="card-header"><span class="card-title" id="dTitle4">프로젝트 병목 구간 분석</span></div><div class="card-body"><div class="ws-list" id="bottleneckList"></div></div></div>
     <div class="card" id="dashAlertsBox" style="border:1px solid var(--border2); border-left:4px solid var(--warn);"><div class="card-header"><span class="card-title" id="dTitle5">다가오는 수금 및 인증 만료</span></div><div class="card-body"><div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; max-height:220px; overflow-y:auto;" id="billingAlertList"></div></div></div>
+    <div class="card" id="dashRenewBox" style="border:1px solid var(--border2); border-left:4px solid var(--cert);"><div class="card-header"><span class="card-title">계약예정 — 인증 갱신 대상</span><span id="renewPlanYear" style="margin-left:8px;font-size:12px;color:var(--text3)"></span></div><div class="card-body"><div class="ws-list" id="renewPlanList" style="max-height:260px;overflow-y:auto"></div></div></div>
   </div>
   <div class="card"><div class="card-header"><span class="card-title" id="dTitle6">통합 월별 수입 달성률 및 누적 추이</span><span id="dashYear" style="margin-left:8px"></span></div><div class="card-body"><div class="chart-wrap" style="height:320px"><canvas id="chartDashMixed"></canvas></div></div></div>
 </div>

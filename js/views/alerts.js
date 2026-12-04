@@ -72,6 +72,7 @@ export async function markRenewConsulted(team, client) {
     if (!r || r.client !== client) return;
     r.renewConsulted = true;
     await (team === 'med' ? saveMedRecord : saveCertRecord)(r);
+    if (window._currentView === 'dashboard') window.renderDashboard?.();   // 대시보드 '계약예정' 표시 갱신
 }
 
 window.showDataAlert = showDataAlert;
