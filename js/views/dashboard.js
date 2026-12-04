@@ -2,6 +2,7 @@
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
 import { fmt, fmtM, toKRW, isPaid } from '../core/utils.js';
+import { expireOf } from './alerts.js';   // 인증 만료일 계산 (로그인 갱신 팝업과 같은 기준)
 
 // 차트 인스턴스 보관 (중복 생성 방지)
 let dashChartInstance = null;
@@ -64,6 +65,9 @@ export function renderDashboard() {
 
     // ── 6. 수금/만료 알림 ────────────────────────────────────────
     renderBillingAlerts(allContracts, showMoney);
+
+    // ── 6-1. 계약예정: 인증 만료 연도 = 기준 연도인 갱신 대상 ───────
+    renderRenewPlan(state, year, isRep);
 
     // ── 7. 연도 표시 ─────────────────────────────────────────────
     const dashYear = document.getElementById('dashYear');
@@ -299,6 +303,42 @@ function renderBillingAlerts(allContracts, showMoney) {
             </div>
         </div>
     `).join('');
+}
+
+// ── 계약예정 (인증 갱신 대상) ──────────────────────────────────────
+// 대상: 취소 제외 계약 건 중 만료일(입력값, 없으면 발급일+갱신주기)의 연도가 기준 연도인 건 (계약 연도 무관)
+function renderRenewPlan(state, year, isRep) {
+    const el = document.getElementById('renewPlanList');
+    if (!el) return;
+    const yl = document.getElementById('renewPlanYear');
+    if (yl) yl.textContent = `(${year}년 만료)`;
+
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rows = [...(state.med || []).map(r => ({ ...r, team: 'med' })), ...(state.cert || []).map(r => ({ ...r, team: 'cert' }))]
+        .filter(r => r.recordType === 'contract' && r.status !== '취소')
+        .map(r => ({ ...r, exp: expireOf(r) }))
+        .filter(r => r.exp && parseInt(r.exp.slice(0, 4)) === year)
+        .sort((a, b) => a.exp.localeCompare(b.exp));
+
+    if (!rows.length) {
+        el.innerHTML = `<div style="color:var(--text3);font-size:12px;padding:8px 0">${year}년에 만료되는 갱신 대상이 없습니다.</div>`;
+        return;
+    }
+
+    el.innerHTML = rows.map(r => {
+        const teamColor = r.team === 'cert' ? 'var(--cert)' : 'var(--med)';
+        const typeLabel = r.certtype || r.biztype || '';
+        const state = r.renewConsulted ? '<span class="badge badge-gray" style="font-size:10px">✅ 상담 등록됨</span>'
+            : (isRep ? '' : `<button class="btn btn-sm" onclick="renewConsult('${r.team}','${esc(r.id)}')">상담 등록</button>`);
+        return `<div class="ws-item" style="border-left:3px solid ${teamColor}; cursor:default">
+            <div style="flex:1; min-width:0">
+                <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.client)}</div>
+                <div class="ws-meta">${esc(typeLabel)} · ${esc(r.manager || '')} · 만료 ${r.exp < today ? `<span style="color:var(--danger);font-weight:700">${r.exp} (만료됨)</span>` : r.exp}</div>
+            </div>
+            <div style="flex-shrink:0">${state}</div>
+        </div>`;
+    }).join('');
 }
 
 // ── 월별 수입 달성률 차트 ─────────────────────────────────────────
