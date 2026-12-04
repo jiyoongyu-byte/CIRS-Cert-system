@@ -10,6 +10,7 @@ import * as staffMod from './core/staff.js';   // 구성원 명단 (staff 테이
 import { showDataChecks } from './components/check-modal.js';   // 담당자 데이터 확인 팝업
 import { startNotifyPanel, stopNotifyPanel } from './components/notify-panel.js';   // 우측 알림 패널
 import { showHandover } from './components/handover-modal.js';   // 퇴사·전출자 업무 이관 팝업 (지윤규)
+import { yearPicker } from './components/year-picker.js';   // 연도 선택 팝업
 window._rates = rates;   // utils.getRates()가 참조
 
 // 날짜 입력 연도 4자리 제한: max 미지정 시 크롬이 6자리 연도를 허용하므로, 포커스 시 max를 지정 (동적 생성 칸 포함)
@@ -341,6 +342,7 @@ async function _enterApp(user) {
             }
         }
     });
+    yearPicker('yearSelect');   // 사이드바 연도: 격자 팝업으로 선택
 
     // 분기별 환율 로드 (Supabase 공유)
     await rates.loadRates();
