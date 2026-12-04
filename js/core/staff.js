@@ -171,7 +171,7 @@ function ensureModal() {
           <div><label class="form-label">표시순서</label><input class="form-input" id="staff-new-order" type="number" value="50"></div>
           <button class="btn btn-primary" onclick="staffAdd()">추가</button>
         </div>
-        <div style="font-size:11px;color:var(--text3);margin-top:8px">추가하면 로그인 계정이 함께 만들어집니다. 초기 비밀번호는 cirs2026!이며, 첫 로그인 때 변경을 요구합니다.</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">추가하면 로그인 계정이 함께 만들어집니다. 초기 비밀번호는 기존과 같으며, 첫 로그인 때 변경을 요구합니다. 계정이 없는 기존 구성원은 해당 줄의 '계정 생성'을 누르세요.</div>
         <div id="staffMsg" style="font-size:12px;margin-top:10px;min-height:16px"></div>
       </div>
       <div class="modal-footer"><button class="btn" onclick="closeModal('staff')">닫기</button></div>
@@ -180,6 +180,12 @@ function ensureModal() {
 }
 
 const CMP = 'padding:6px 8px;font-size:12px;';   // 목록 입력칸 축소 스타일
+let accNames = null;   // 로그인 계정이 연결된 이름 (조회 실패 시 null → '계정 생성' 버튼 숨김)
+async function loadAccNames() {
+    // user_accounts는 본인 행만 읽을 수 있어, 관리자 전용 함수(account_names)로 이름 목록만 받는다
+    const { data, error } = await initSb()?.rpc('account_names') || {};
+    accNames = (error || !Array.isArray(data)) ? null : new Set(data);
+}
 function renderStaffList() {
     const box = document.getElementById('staffList');
     if (!box) return;
@@ -196,7 +202,9 @@ function renderStaffList() {
             `<option ${t === s.status ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
         <td><input class="form-input" data-f="status_date" type="date" value="${esc(s.status_date || '')}" style="${CMP}width:128px"></td>
         <td><input class="form-input" data-f="status_memo" value="${esc(s.status_memo || '')}" style="${CMP}width:100%;min-width:110px"></td>
-        <td><button class="btn btn-sm btn-primary" onclick="staffSaveRow(${i})">저장</button></td>
+        <td style="white-space:nowrap"><button class="btn btn-sm btn-primary" onclick="staffSaveRow(${i})">저장</button>${
+            accNames && !accNames.has(s.name) && s.status === '재직'
+                ? ` <button class="btn btn-sm" onclick="staffCreateAccount(${i})">계정 생성</button>` : ''}</td>
       </tr>`).join('')}</tbody></table></div>`;
     box._rows = rows;
 }
@@ -214,10 +222,12 @@ export function openStaffModal() {
     renderStaffList();
     msg('');
     document.getElementById('modal-staff')?.classList.add('open');
+    loadAccNames().then(renderStaffList);
 }
 
 async function afterChange() {
     await loadStaff();          // 명단·로그인 목록·select 갱신
+    await loadAccNames();
     renderOrgChart();
     renderStaffList();
 }
@@ -278,6 +288,25 @@ export async function staffAdd() {
     msg(`${name} 추가 완료`);
 }
 
+// 계정이 없는 기존 구성원(복직 등)의 로그인 계정 생성 — 명단은 그대로 두고 계정만 만든다
+export async function staffCreateAccount(i) {
+    if (!isSuper()) return;
+    const s = document.getElementById('staffList')?._rows?.[i];
+    if (!s) return;
+    const email = (prompt(`${s.name}님의 로그인 이메일(@cirs-group.com)을 입력하세요.`) || '').trim();
+    if (!email) return;
+    msg('계정 생성 중…');
+    const { error } = await initSb().functions.invoke('create-staff-account', { body: { name: s.name, email } });
+    if (error) {
+        let m = error.message;
+        try { m = (await error.context.json()).error || m; } catch (_) {}
+        msg('계정 생성 실패: ' + m, false); return;
+    }
+    await logAudit('계정 생성', `${s.name} (${email})`, EXEC_DIRECTOR);
+    await afterChange();
+    msg(`${s.name} 계정 생성 완료`);
+}
+
 // ── 초기 로드 및 전역 등록 ───────────────────────────────────────
 export const ready = loadStaff();
 
@@ -289,3 +318,4 @@ window._staff = {
 window.openStaffModal = openStaffModal;
 window.staffSaveRow   = staffSaveRow;
 window.staffAdd       = staffAdd;
+window.staffCreateAccount = staffCreateAccount;
