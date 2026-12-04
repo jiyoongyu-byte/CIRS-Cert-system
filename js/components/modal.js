@@ -32,7 +32,7 @@ export function fmtCommaInput(el) {
 // 수입 칸 수: 그리드에 렌더된 칸 기준
 const _bGrid = p => p === 'm' ? 'medBillingGrid' : 'certBillingGrid';
 const _bTotal = p => p === 'm' ? 'medBillingTotal' : 'certBillingTotal';
-const _bCount = p => document.querySelectorAll(`#${_bGrid(p)} .billing-item`).length;
+const _bCount = p => document.querySelectorAll(`#${_bGrid(p)} .billing-item:not(.billing-head)`).length;
 
 // 의료기기 입력 창의 시작 날짜 칸 이름: 계약 건 '계약일', 상담 건 '상담일' (언어 전환에도 유지)
 function setMedDateLabel(isContract) {
@@ -55,7 +55,9 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
     // 값이 있는 마지막 칸까지 표시 (최소 minN칸)
     let n = minN;
     (bArr || []).forEach((v, i) => { if (Number(v) || (bDates || [])[i] || (bNotes || [])[i]) n = Math.max(n, i + 1); });
-    el.innerHTML = Array.from({length: n}, (_, i) => {
+    // 열 제목 (입금완료 체크는 날짜 바로 옆)
+    el.innerHTML = `<div class="billing-item billing-head"><span>차수</span><span>통화</span><span>금액</span><span>날짜</span><span>입금완료</span><span></span></div>`
+      + Array.from({length: n}, (_, i) => {
         const cur = (bCur || [])[i] || 'KRW';
         const amt = Number((bArr || [])[i]) ? Number(bArr[i]).toLocaleString('en-US') : '';
         return `<div class="billing-item">
@@ -69,7 +71,7 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
                 oninput="fmtCommaInput(this);calcBilling('${prefix}','${totalId}')">
             <input type="date" id="${prefix}-bd${i}" value="${(bDates||[])[i]||''}" onchange="calcBilling('${prefix}','${totalId}')">
             <label style="white-space:nowrap;font-size:12px;color:var(--text2);cursor:pointer" title="실제로 입금되면 체크 (날짜 = 입금일)"><input type="checkbox" id="${prefix}-bp${i}" ${(bPaid||[])[i] === true ? 'checked' : ''}
-                onchange="markBillingPaid('${prefix}',${i},'${totalId}')"> 입금</label>
+                onchange="markBillingPaid('${prefix}',${i},'${totalId}')"> 완료</label>
             <span style="cursor:pointer;color:var(--danger)" title="삭제" onclick="removeBillingItem('${prefix}',${i})">✕</span>
             <input type="text" class="bi-note" id="${prefix}-bn${i}" value="${_escAttr((bNotes||[])[i])}" placeholder="내역 (예: 1. ○○ 품목 계약금, 2. ××품목 시험비)">
         </div>`;
