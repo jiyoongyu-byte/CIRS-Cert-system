@@ -130,11 +130,12 @@ function cardHtml(s, color) {
       </div>`;
 }
 export function renderOrgChart() {
-    const map = { '제품환경인증팀': ['org-members-cert', 'cert'], '의료기기팀': ['org-members-med', 'med'] };
+    // 조직도 칸은 org_group(조직도 표시 팀)이 있으면 그 값, 없으면 소속 팀 기준 — 소속 팀(메뉴·담당 배정)은 그대로
+    const map = { '제품환경인증팀': ['org-members-cert', 'cert'], '의료기기팀': ['org-members-med', 'med'], 'HQ 의료기기(중국)': ['org-members-hq', 'hq'] };
     Object.entries(map).forEach(([team, [id, color]]) => {
         const box = document.getElementById(id);
         if (!box) return;
-        const list = staff.filter(s => s.team === team && s.status === '재직').sort(sortFn);
+        const list = staff.filter(s => (s.org_group || s.team) === team && s.status === '재직').sort(sortFn);
         box.innerHTML = list.length
             ? list.map(s => cardHtml(s, color)).join('')
             : '<div style="font-size:12px;color:var(--text3);padding:8px">구성원 없음</div>';

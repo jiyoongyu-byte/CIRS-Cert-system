@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
     
 <style>
-:root{--bg:#1A1C23;--surface:#22252E;--card:#2A2D38;--border:#383B48;--border2:#454858;--text1:#F8F9FA;--text2:#BAC0CB;--text3:#868C9E;--med:#5B6EF5;--med-light:#1E2240;--med-mid:#8A97F0;--cert:#19A876;--cert-light:#0E2820;--cert-mid:#4DB896;--accent:#E8652A;--warn:#F5A623;--danger:#F05252;--success:#1FAD6B;--mono:'DM Mono',monospace;--sans:'Noto Sans KR',sans-serif;}
+:root{--bg:#1A1C23;--surface:#22252E;--card:#2A2D38;--border:#383B48;--border2:#454858;--text1:#F8F9FA;--text2:#BAC0CB;--text3:#868C9E;--med:#5B6EF5;--med-light:#1E2240;--med-mid:#8A97F0;--hq:#E8652A;--hq-mid:#F0946A;--cert:#19A876;--cert-light:#0E2820;--cert-mid:#4DB896;--accent:#E8652A;--warn:#F5A623;--danger:#F05252;--success:#1FAD6B;--mono:'DM Mono',monospace;--sans:'Noto Sans KR',sans-serif;}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--sans);background:var(--bg);color:var(--text1);font-size:13px;line-height:1.5;overflow-x:hidden;}
 #loginScreen{position:fixed;inset:0;background:#13151B;display:flex;align-items:center;justify-content:center;z-index:999}
@@ -261,9 +261,15 @@ input[type=date]{color-scheme:dark}
     <div class="card-body" style="overflow-x:auto; padding:32px 16px;">
       <div style="display:flex; flex-direction:column; align-items:center; gap:0; font-family:var(--sans);">
 
-        <!-- 대표이사 -->
+        <!-- 그룹 본사 -->
         <div style="display:flex; flex-direction:column; align-items:center;">
-          <div style="background:var(--med);color:#fff;font-weight:900;font-size:14px;padding:12px 28px;border-radius:10px;box-shadow:0 4px 12px rgba(91,110,245,0.4);">대표이사</div>
+          <div style="background:var(--surface);border:2px solid var(--text3);color:var(--text1);font-weight:900;font-size:14px;padding:12px 28px;border-radius:10px;">CIRS Group</div>
+          <div style="width:2px;height:32px;background:var(--border2);"></div>
+        </div>
+
+        <!-- 한국지사 · 대표이사 -->
+        <div style="display:flex; flex-direction:column; align-items:center;">
+          <div style="background:var(--med);color:#fff;font-weight:900;font-size:14px;padding:10px 28px;border-radius:10px;box-shadow:0 4px 12px rgba(91,110,245,0.4);text-align:center;">CIRS Group Korea<div style="font-size:11px;font-weight:700;opacity:.85;margin-top:2px;">대표이사</div></div>
           <div style="width:2px;height:32px;background:var(--border2);"></div>
         </div>
 
@@ -279,10 +285,11 @@ input[type=date]{color-scheme:dark}
           <div style="width:2px;height:32px;background:var(--border2);"></div>
         </div>
 
-        <!-- 두 팀 연결선 -->
-        <div style="display:flex; align-items:flex-start; gap:0; position:relative; width:100%; max-width:700px; justify-content:center;">
+        <!-- 세 칸 연결선 (HQ 의료기기는 본사 소속이라 점선) -->
+        <div style="display:flex; align-items:flex-start; gap:0; position:relative; width:100%; max-width:960px; justify-content:center;">
           <!-- 가로 연결선 -->
-          <div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:60%;height:2px;background:var(--border2);"></div>
+          <div style="position:absolute;top:0;left:16.667%;width:33.333%;height:2px;background:var(--border2);"></div>
+          <div style="position:absolute;top:0;left:50%;width:33.333%;border-top:2px dashed var(--border2);"></div>
 
           <!-- 제품환경인증팀 -->
           <div style="flex:1; display:flex; flex-direction:column; align-items:center; padding:0 12px;">
@@ -300,6 +307,14 @@ input[type=date]{color-scheme:dark}
             <div style="width:2px;height:24px;background:var(--border2);"></div>
             <!-- 팀원 -->
             <div id="org-members-med" style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:200px;"></div>
+          </div>
+
+          <!-- HQ 의료기기(중국) — 본사 소속 -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; padding:0 12px;">
+            <div style="height:32px;border-left:2px dashed var(--border2);"></div>
+            <div style="background:var(--hq);color:#fff;font-weight:800;font-size:13px;padding:10px 20px;border-radius:10px;margin-bottom:0;box-shadow:0 4px 12px rgba(232,101,42,0.3);white-space:nowrap;">HQ 의료기기(중국)</div>
+            <div style="width:2px;height:24px;background:var(--border2);"></div>
+            <div id="org-members-hq" style="display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:200px;"></div>
           </div>
         </div>
 
