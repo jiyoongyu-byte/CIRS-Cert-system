@@ -59,7 +59,7 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
         const cur = (bCur || [])[i] || 'KRW';
         const amt = Number((bArr || [])[i]) ? Number(bArr[i]).toLocaleString('en-US') : '';
         return `<div class="billing-item">
-            <span class="bi-no">${i + 1}차 수입</span>
+            <span class="bi-no" id="${prefix}-bno${i}">${i + 1}차 수입</span>
             <select id="${prefix}-bc${i}" onchange="calcBilling('${prefix}','${totalId}')">
                 <option value="KRW" ${cur==='KRW'?'selected':''}>KRW</option>
                 <option value="RMB" ${cur==='RMB'?'selected':''}>RMB</option>
@@ -68,10 +68,10 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
             <input type="text" inputmode="decimal" value="${amt}" id="${prefix}-b${i}"
                 oninput="fmtCommaInput(this);calcBilling('${prefix}','${totalId}')">
             <input type="date" id="${prefix}-bd${i}" value="${(bDates||[])[i]||''}" onchange="calcBilling('${prefix}','${totalId}')">
-            <label style="white-space:nowrap;font-size:12px" title="실제로 입금되면 체크 (날짜 = 입금일)"><input type="checkbox" id="${prefix}-bp${i}" ${(bPaid||[])[i] === true ? 'checked' : ''}
+            <label style="white-space:nowrap;font-size:12px;color:var(--text2);cursor:pointer" title="실제로 입금되면 체크 (날짜 = 입금일)"><input type="checkbox" id="${prefix}-bp${i}" ${(bPaid||[])[i] === true ? 'checked' : ''}
                 onchange="markBillingPaid('${prefix}',${i},'${totalId}')"> 입금</label>
-            <input type="text" id="${prefix}-bn${i}" value="${_escAttr((bNotes||[])[i])}" placeholder="내역 (예: 1. ○○ 품목 계약금, 2. ××품목 시험비)">
             <span style="cursor:pointer;color:var(--danger)" title="삭제" onclick="removeBillingItem('${prefix}',${i})">✕</span>
+            <input type="text" class="bi-note" id="${prefix}-bn${i}" value="${_escAttr((bNotes||[])[i])}" placeholder="내역 (예: 1. ○○ 품목 계약금, 2. ××품목 시험비)">
         </div>`;
     }).join('');
     _prefillModalRates(prefix); // 사이드바 환율 자동 pre-fill
@@ -110,6 +110,9 @@ export function calcBilling(p, tId) {
         const bAmt = _num(document.getElementById(`${p}-b${i}`)?.value);
         const bCur = document.getElementById(`${p}-bc${i}`)?.value || 'KRW';
         const bDate = document.getElementById(`${p}-bd${i}`)?.value || '';
+        // 차수 이름: 입금 전이고 날짜가 오늘 이후면 '(예정)' 표시
+        const no = document.getElementById(`${p}-bno${i}`);
+        if (no) no.textContent = `${i + 1}차 수입` + (bDate > today && !document.getElementById(`${p}-bp${i}`)?.checked ? ' (예정)' : '');
         if (!document.getElementById(`${p}-bp${i}`)?.checked || (bDate && bDate > today)) continue; // 입금 확인된 차수만
         const bKrw = toKRWLocal(bAmt, bCur);
         bKRW  += bKrw;

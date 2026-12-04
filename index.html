@@ -126,7 +126,9 @@ tr:hover td{background:rgba(255,255,255,.03)}
 .billing-remain{margin-left:auto;text-align:right;color:var(--danger)}
 .stage-edit{cursor:pointer}.stage-edit:hover{background:var(--surface)}
 .billing-grid{display:flex;flex-direction:column;gap:6px;width:100%;overflow-x:auto}
-.billing-item{display:grid;grid-template-columns:56px 72px minmax(0,1fr) 128px minmax(0,1.6fr) 20px;gap:6px;align-items:center;min-width:540px}
+.billing-item{display:grid;grid-template-columns:84px 72px minmax(0,1fr) 128px 64px 20px;gap:6px;align-items:center;min-width:480px}
+.billing-item .bi-note{grid-column:2 / -1}   /* 내역(비고): 둘째 줄 전체 폭 */
+.billing-item input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:middle}
 .billing-item .bi-no{font-size:11px;color:var(--text3);font-weight:700}
 .billing-item input, .billing-item select{border:1px solid var(--border);border-radius:6px;padding:6px;font-size:11px;background:var(--bg);color:var(--text2);width:100%;outline:none;}
 .billing-total-row{grid-column:1/-1;background:var(--surface);border-radius:8px;padding:12px 16px;display:flex;gap:20px;font-size:13px;flex-wrap:wrap;align-items:center}
