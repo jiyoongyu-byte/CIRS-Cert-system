@@ -6,8 +6,9 @@ import { sanitize, tt, quarter } from '../core/utils.js';
 
 const MODAL = '@modal', LOCK = '@lock';   // 수정 창으로 열기 / 수정 불가
 // 표의 칸 순서 → 수정할 필드 (빈 값 = 반응 없음: 순번·진행단계(기존 클릭 수정)·관리)
+// 의료기기: 진행단계·관리 칸을 뺀 모든 칸 더블클릭 = 수정 창 (2026-12 차상호 책임 요청, 업무유형·등급과 동일하게)
 const TABLES = {
-    medContractTable:  { team: 'med',  cols: ['', 'client', MODAL, MODAL, 'product', 'manager', 'startdate', 'duedate', 'issuedate', LOCK, 'amount', MODAL, '', MODAL, ''] },
+    medContractTable:  { team: 'med',  cols: [MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, MODAL, '', MODAL, ''] },
     certContractTable: { team: 'cert', cols: ['', 'client', MODAL, 'manager', 'contractdate', 'duedate', 'issuedate', LOCK, 'amount', MODAL, '', 'contracted', ''] },
 };
 const LABEL = { client: '업체명', product: '제품명/모델', manager: '담당자', startdate: '계약일', contractdate: '계약일',
