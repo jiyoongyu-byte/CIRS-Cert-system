@@ -124,15 +124,16 @@ export function maskPass(r) {
     return r;
 }
 
-// ── 지출 내역 (정산 공통): 고정 3칸 + 기타 행. 금액은 원화, 지출일 없으면 기준일(계약일) ──
-// 종류는 '비용' / '본사정산' 두 가지 (옛 '정산'은 본사정산으로 읽음)
+// ── 지출 내역 (정산 공통): 고정 3칸 + 기타 행. 금액은 원화 환산값, 지출일 없으면 기준일(계약일) ──
+// 종류는 '비용' / '본사정산' 두 가지 (옛 '정산'은 본사정산으로 읽음). 본사정산은 통화(currency)·상태(status) 있음
 export function expenseItems(r, baseDate = '') {
     const fixed = [['품목심사비', r.expAudit, r.expAuditDate], ['제품시험비', r.expTest, r.expTestDate], ['출장비', r.expTrip, r.expTripDate]]
         .map(([label, amt, d]) => ({ label, kind: '비용', amount: Number(amt || 0), date: d || baseDate, undated: !d }));
     const extra = (r.expExtra || []).map(x => {
         const hq = x.kind === '본사정산' || x.kind === '정산';
         return { label: x.label || (hq ? '본사 정산' : '기타'), kind: hq ? '본사정산' : '비용',
-                 amount: Number(x.amount || 0), date: x.date || baseDate, undated: !x.date };
+                 amount: toKRW(Number(x.amount || 0), x.currency || 'KRW', x.date || baseDate),
+                 date: x.date || baseDate, undated: !x.date, status: x.status || '' };
     });
     // 대납으로 받은 돈은 수입에서 빠지므로, 같은 금액을 지출에서 덜어 실수익이 맞게 함 (입금 확인된 차수만)
     const pass = (r.billingRaw || []).map((v, i) => {

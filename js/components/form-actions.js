@@ -5,7 +5,7 @@ import { getState, getCurrentYear, getCurrentUser, getMedEditId, getCertEditId,
          getEditingTaskId, setEditingTaskId, getCompletingTaskId,
          getEditingEduId, setEditingEduId, saveState, getQualData } from '../core/store.js';
 import { uid, sanitize, toKRW, fmt, fmtM, quarter, isPaid, maskPass } from '../core/utils.js';
-import { saveMedRecord, saveCertRecord, deleteMedRecord, deleteCertRecord, logAudit, setArchived,
+import { saveMedRecord, saveCertRecord, deleteMedRecord, deleteCertRecord, logAudit, setArchived, syncHqSettlements,
          woCreate, woUpdate, woTransition, loadWorkOrders } from '../core/api.js';
 import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, getBillingPass, MED_STAGES, closeModal } from './modal.js';
 
@@ -114,6 +114,7 @@ export async function saveMed() {
         window.renderMedContract?.(); window.renderMedConsult?.(); window.renderMedDone?.();
         return;
     }
+    await _saveHq('med', record, prevMedCopy);
     await logAudit(editId ? '수정' : '신규', `'${record.client}' 의료기기팀`, getCurrentUser());
     setMedEditId(null);
     if (!isContract) await window.markRenewConsulted?.('med', record.client);
@@ -231,6 +232,7 @@ export async function saveCert() {
         window.renderCertContract?.(); window.renderCertConsult?.(); window.renderCertDone?.();
         return;
     }
+    await _saveHq('cert', record, prevCertCopy);
     await logAudit(editId ? '수정' : '신규', `'${record.client}' 인증팀`, getCurrentUser());
     setCertEditId(null);
     if (!isContract) await window.markRenewConsulted?.('cert', record.client);
@@ -574,6 +576,20 @@ window.updateQualRemark = updateQualRemark;
 window.toggleQualStrike = toggleQualStrike;
 window.updateTarget     = updateTarget;
 
+// ── 본사 정산 저장 (업체 행 저장 뒤 hq_settlements 표에 반영) ────────
+const _isHqItem = x => x.kind === '본사정산' || x.kind === '정산';
+async function _saveHq(team, record, prev) {
+    try {
+        const hq = await syncHqSettlements(team, record.id, (record.expExtra || []).filter(_isHqItem), prev?.expExtra);
+        record.expExtra = [...(record.expExtra || []).filter(x => !_isHqItem(x)), ...hq];
+    } catch (e) {
+        // 표에 못 넣은 새 행은 업체 행(exp_extra)에 그대로 남겨 데이터가 사라지지 않게 함
+        record.expExtra = (record.expExtra || []).map(x => _isHqItem(x) && !x.id ? { ...x, legacy: true } : x);
+        await (team === 'med' ? saveMedRecord : saveCertRecord)(record).catch(() => {});
+        alert(`⚠️ 업체 정보는 저장됐지만 본사 정산 저장에 실패했습니다.\n\n${e?.message || e}\n\n화면을 새로고침한 뒤 본사 정산을 다시 확인해 주세요.`);
+    }
+}
+
 // ── 지출 비용 계산 ────────────────────────────────────────────────
 // ── 동적 기타 비용 항목 직렬화 ────────────────────────────────────
 // 기타 비용 행: 항목명 · 금액 · 지출일 (종류는 '비용' 고정, 본사 정산은 본사 정산 칸에 입력)
@@ -587,16 +603,23 @@ function _dxRowHtml(team, item = {}) {
         <input class="form-input dx-date" type="date" title="지출일" style="width:140px;" value="${esc(item.date)}">
         <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('${team}')">✕</button>`;
 }
-// 본사 정산 행: 항목명 · 금액 · 정산일 (expExtra에 kind '본사정산'으로 저장)
+// 본사 정산 행: 항목명 · 통화 · 금액 · 정산일 · 상태 (hq_settlements 표에 저장, 화면에서는 kind '본사정산')
+// 저장된 행의 삭제(✕)는 지윤규만 표시 (DB에서도 지윤규만 삭제 가능)
 function _hqRowHtml(team, item = {}) {
     const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const opt = (list, v) => list.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('');
+    const canDel = !item.id || getCurrentUser() === '지윤규';
     return `
         <input type="hidden" class="dx-kind" value="본사정산">
+        <input type="hidden" class="dx-id" value="${esc(item.id)}">
         <input class="form-input dx-label" type="text" placeholder="항목명" style="flex:1;" value="${esc(item.label)}">
+        <select class="form-select dx-cur" style="width:80px;" onchange="calcTotalExpense('${team}')">${opt(['KRW', 'RMB', 'USD'], item.currency || 'KRW')}</select>
         <input class="form-input dx-amount" type="number" placeholder="금액" style="width:130px;" value="${item.amount || ''}"
             oninput="calcTotalExpense('${team}')">
-        <input class="form-input dx-date" type="date" title="정산일" style="width:140px;" value="${esc(item.date)}">
-        <button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('${team}')">✕</button>`;
+        <input class="form-input dx-date" type="date" title="정산일" style="width:140px;" value="${esc(item.date)}"
+            onchange="calcTotalExpense('${team}')">
+        <select class="form-select dx-status" title="정산 상태" style="width:80px;">${opt(['예정', '완료'], item.status || (item.date && item.date <= new Date().toLocaleDateString('sv-SE') ? '완료' : '예정'))}</select>
+        ${canDel ? `<button class="btn btn-sm btn-danger" onclick="this.parentElement.remove();calcTotalExpense('${team}')">✕</button>` : ''}`;
 }
 function _appendRow(wrap, html) {
     const div = document.createElement('div');
@@ -606,19 +629,28 @@ function _appendRow(wrap, html) {
 }
 export function addHqSettle(team = 'med') {
     const wrap = document.getElementById(`${team === 'med' ? 'm' : 'c'}-hq-settle-wrap`);
-    if (wrap) _appendRow(wrap, _hqRowHtml(team, { date: new Date().toISOString().slice(0, 10) }));
+    if (wrap) _appendRow(wrap, _hqRowHtml(team, { date: new Date().toISOString().slice(0, 10), status: '예정' }));
 }
 window.addHqSettle = addHqSettle;
 
 export function getDynamicExpenses(p) {
     const rows = ['dynamic-expense-wrap', 'hq-settle-wrap']
         .flatMap(w => Array.from(document.getElementById(`${p}-${w}`)?.children || []));
-    return rows.map(div => ({
-        kind:   div.querySelector('.dx-kind')?.value || '비용',
-        label:  div.querySelector('.dx-label')?.value || '',
-        amount: Number(div.querySelector('.dx-amount')?.value || 0),
-        date:   div.querySelector('.dx-date')?.value || '',
-    })).filter(x => x.label || x.amount);
+    return rows.map(div => {
+        const x = {
+            kind:   div.querySelector('.dx-kind')?.value || '비용',
+            label:  div.querySelector('.dx-label')?.value || '',
+            amount: Number(div.querySelector('.dx-amount')?.value || 0),
+            date:   div.querySelector('.dx-date')?.value || '',
+        };
+        // 본사 정산 행만: 표 id · 통화 · 상태
+        if (div.querySelector('.dx-cur')) Object.assign(x, {
+            id: div.querySelector('.dx-id')?.value || undefined,
+            currency: div.querySelector('.dx-cur').value,
+            status: div.querySelector('.dx-status')?.value || '예정',
+        });
+        return x;
+    }).filter(x => x.label || x.amount);
 }
 
 // ── 동적 기타 비용 항목 복원 (편집 시) ───────────────────────────
@@ -649,9 +681,13 @@ export function calcTotalExpense(team) {
     const dynamicWrap = document.getElementById(`${p}-dynamic-expense-wrap`);
     let dynamic = 0;
     if (dynamicWrap) {
-        // 본사 정산 행 포함
-        document.querySelectorAll(`#${p}-dynamic-expense-wrap input[type=number], #${p}-hq-settle-wrap input[type=number]`).forEach(el => {
+        document.querySelectorAll(`#${p}-dynamic-expense-wrap input[type=number]`).forEach(el => {
             dynamic += Number(el.value || 0);
+        });
+        // 본사 정산 행 포함 (통화가 원화가 아니면 정산일 분기 환율로 환산)
+        document.querySelectorAll(`#${p}-hq-settle-wrap > div`).forEach(div => {
+            dynamic += toKRW(Number(div.querySelector('.dx-amount')?.value || 0),
+                div.querySelector('.dx-cur')?.value || 'KRW', div.querySelector('.dx-date')?.value || '');
         });
     }
 
