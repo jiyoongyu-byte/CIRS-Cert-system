@@ -127,7 +127,8 @@ tr:hover td{background:rgba(255,255,255,.03)}
 .stage-edit{cursor:pointer}.stage-edit:hover{background:var(--surface)}
 .billing-grid{display:flex;flex-direction:column;gap:6px;width:100%;overflow-x:auto}
 .billing-item{display:grid;grid-template-columns:84px 72px minmax(0,1fr) 128px 64px 20px;gap:6px;align-items:center;min-width:480px}
-.billing-item .bi-note{grid-column:2 / -1}   /* 내역(비고): 둘째 줄 전체 폭 */
+.billing-item .bi-note{grid-column:2 / 5}
+.billing-item .bi-pass{grid-column:5 / -1;white-space:nowrap;font-size:12px;color:var(--text2);cursor:pointer}   /* 내역(비고): 둘째 줄 전체 폭 */
 .billing-head span{font-size:11px;color:var(--text3);font-weight:700}
 .billing-item input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:middle}
 .billing-item .bi-no{font-size:11px;color:var(--text3);font-weight:700}
