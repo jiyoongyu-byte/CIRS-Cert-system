@@ -38,7 +38,7 @@ export async function saveMedRecord(record) {
             quote_date: record.quoteDate || null, quote_amount: record.quoteAmount || 0,
             quote_file: record.quoteFile || '',
             exp_audit: record.expAudit || 0, exp_test: record.expTest || 0,
-            exp_trip: record.expTrip || 0, exp_extra: record.expExtra || [],
+            exp_trip: record.expTrip || 0, exp_extra: _extraForRow(record.expExtra),
             // 비용 지출일 · 상담 보고 항목 (월간 실적보고용)
             exp_audit_date: record.expAuditDate || null, exp_test_date: record.expTestDate || null,
             exp_trip_date:  record.expTripDate  || null,
@@ -83,7 +83,7 @@ export async function saveCertRecord(record) {
             cert_type_raw: record.certtypeRaw || '',
             etc_memo: record.etcMemo || '',
             exp_audit: record.expAudit || 0, exp_test: record.expTest || 0,
-            exp_trip: record.expTrip || 0, exp_extra: record.expExtra || [],
+            exp_trip: record.expTrip || 0, exp_extra: _extraForRow(record.expExtra),
             // 비용 지출일 · 상담 보고 항목 (월간 실적보고용)
             exp_audit_date: record.expAuditDate || null, exp_test_date: record.expTestDate || null,
             exp_trip_date:  record.expTripDate  || null,
@@ -158,6 +158,43 @@ export async function logAudit(action, detail, user) {
     } catch (e) { /* audit_logs 테이블 없으면 무시 */ }
 }
 
+// ── 본사 정산 (hq_settlements 표, 2026-12 업체 행에서 분리) ─────────
+// 화면·계산에서는 지금처럼 expExtra 안에 kind '본사정산' 항목으로 합쳐서 씀
+const _isHq = x => x.kind === '본사정산' || x.kind === '정산';
+// 업체 행 exp_extra에 남길 것: 기타 비용 + 표로 옮기기 전의 옛 본사정산(legacy)
+const _extraForRow = list => (list || []).filter(x => !_isHq(x) || x.legacy).map(({ legacy, ...x }) => x);
+const _hqToItem = h => ({ kind: '본사정산', id: h.id, label: h.label || '', amount: Number(h.amount || 0),
+    currency: h.currency || 'KRW', date: h.settle_date || '', status: h.status || '예정' });
+const _markLegacy = list => (list || []).map(x => _isHq(x) ? { ...x, legacy: true } : x);
+
+// 입력 창의 본사 정산 행을 표에 반영: 새 행 추가, 바뀐 행 수정, 없어진 행 삭제(삭제 권한은 지윤규만, DB에서 제한)
+export async function syncHqSettlements(team, recordId, rows, prevRows) {
+    const client = initSb(); if (!client) return rows;
+    const prev = new Map((prevRows || []).filter(x => _isHq(x) && x.id).map(x => [x.id, x]));
+    const out = [];
+    for (const x of rows) {
+        const row = { team, record_id: recordId, label: x.label || '', amount: Number(x.amount || 0),
+            currency: x.currency || 'KRW', settle_date: x.date || '', status: x.status || '예정' };
+        if (x.id && prev.has(x.id)) {
+            const p = prev.get(x.id); prev.delete(x.id);
+            if (['label', 'amount', 'currency', 'date', 'status'].some(k => String(p[k] ?? '') !== String(x[k] ?? ''))) {
+                const { error } = await client.from('hq_settlements').update({ ...row, updated_at: new Date().toISOString() }).eq('id', x.id);
+                if (error) throw error;
+            }
+            out.push(x);
+        } else {
+            const { data, error } = await client.from('hq_settlements').insert(row).select('id').single();
+            if (error) throw error;
+            out.push({ ...x, id: data.id });
+        }
+    }
+    for (const id of prev.keys()) {
+        const { error } = await client.from('hq_settlements').delete().eq('id', id);
+        if (error) throw error;
+    }
+    return out;
+}
+
 // ── 전체 데이터 로드 ──────────────────────────────────────────────
 // 계약 건의 기준연도 = 계약일 연도 (계약일이 없거나 상담 건이면 저장된 year 유지)
 const contractYear = (type, date, saved) => ((type || 'contract') === 'contract' && date) ? parseInt(String(date).slice(0, 4)) : saved;
@@ -165,11 +202,14 @@ const contractYear = (type, date, saved) => ((type || 'contract') === 'contract'
 export async function loadAllData(state) {
     const client = initSb(); if (!client) return false;
     try {
-        const [mR, cR, rR] = await Promise.all([
+        const [mR, cR, rR, hR] = await Promise.all([
             client.from('med_records').select('*'),
             client.from('cert_records').select('*'),
             client.from('revenue_plan').select('*').eq('id','main').single(),
+            client.from('hq_settlements').select('*').order('settle_date'),   // 표가 아직 없으면 빈 목록
         ]);
+        const hqBy = {};
+        (hR.data || []).forEach(h => (hqBy[`${h.team}:${h.record_id}`] ||= []).push(_hqToItem(h)));
 
         state.med = (mR.data || []).map(r => ({
             id: r.id, year: contractYear(r.record_type, r.start_date, r.year), recordType: r.record_type || 'contract',
@@ -193,13 +233,15 @@ export async function loadAllData(state) {
             quoteDate: r.quote_date || '', quoteAmount: Number(r.quote_amount || 0),
             quoteFile: r.quote_file || '', q: r.q || 1,
             expAudit: Number(r.exp_audit || 0), expTest: Number(r.exp_test || 0),
-            expTrip:  Number(r.exp_trip  || 0), expExtra: r.exp_extra || [],
+            expTrip:  Number(r.exp_trip  || 0), expExtra: _markLegacy(r.exp_extra),
             archived: !!r.archived, archiveReason: r.archive_reason || '', archivedAt: r.archived_at || '',
             expAuditDate: r.exp_audit_date || '', expTestDate: r.exp_test_date || '', expTripDate: r.exp_trip_date || '',
             location: r.location || '', winProb: r.win_prob || '',
             expectedMonth: r.expected_month || '', expectedAmount: Number(r.expected_amount || 0),
             renewConsulted: !!r.renew_consulted,
         }));
+
+        state.med.forEach(r => r.expExtra.push(...(hqBy[`med:${r.id}`] || [])));
 
         state.cert = (cR.data || []).map(r => ({
             id: r.id, year: contractYear(r.record_type, r.contract_date, r.year), recordType: r.record_type || 'contract',
@@ -222,13 +264,14 @@ export async function loadAllData(state) {
             firstConsultDate: r.first_consult_date || '', firstContractDate: r.first_contract_date || '',
             etcMemo: r.etc_memo || '', q: r.q || 1,
             expAudit: Number(r.exp_audit || 0), expTest: Number(r.exp_test || 0),
-            expTrip:  Number(r.exp_trip  || 0), expExtra: r.exp_extra || [],
+            expTrip:  Number(r.exp_trip  || 0), expExtra: _markLegacy(r.exp_extra),
             archived: !!r.archived, archiveReason: r.archive_reason || '', archivedAt: r.archived_at || '',
             expAuditDate: r.exp_audit_date || '', expTestDate: r.exp_test_date || '', expTripDate: r.exp_trip_date || '',
             location: r.location || '', winProb: r.win_prob || '',
             expectedMonth: r.expected_month || '', expectedAmount: Number(r.expected_amount || 0),
             renewConsulted: !!r.renew_consulted,
         }));
+        state.cert.forEach(r => r.expExtra.push(...(hqBy[`cert:${r.id}`] || [])));
 
         const rd = rR.data?.data || {};
         state.revenue = {};
@@ -332,17 +375,20 @@ export const woLinkBubble = (id, bubbleId) => _rpc('wo_link_bubble', { p_id: id,
 // ── 담당자 확인 팝업 (contract_items 품목 + 업체 행 + data_checks 답변) ──
 export async function loadDataCheckInputs() {
     const client = initSb(); if (!client) return null;
-    const [i, m, c, d] = await Promise.all([
+    const [i, m, c, d, h] = await Promise.all([
         client.from('contract_items').select('*'),
         client.from('med_records').select('id,client,manager,product,stage,progress,status,issue_date,archived,first_contract_date,amount,amount_currency,start_date,exp_audit,exp_test,exp_trip,exp_extra'),
         client.from('cert_records').select('id,client,manager,cert_type,stage,issue_date,archived,amount,amount_currency,contract_date,exp_audit,exp_test,exp_trip,exp_extra'),
         client.from('data_checks').select('*'),
+        client.from('hq_settlements').select('team,record_id,amount,currency,settle_date'),   // 표가 아직 없으면 빈 목록
     ]);
     const err = i.error || m.error || c.error || d.error;
     if (err) throw err;
     const records = {};
     (m.data || []).forEach(r => { records[`med:${r.id}`] = r; });
     (c.data || []).forEach(r => { records[`cert:${r.id}`] = r; });
+    // 본사 정산도 지출 합계 확인에 포함 (exp_extra 뒤에 붙임, 통화·날짜 포함)
+    (h.data || []).forEach(x => records[`${x.team}:${x.record_id}`]?.exp_extra?.push?.({ amount: x.amount, currency: x.currency, date: x.settle_date }));
     return { items: i.data || [], records, checks: d.data || [] };
 }
 export async function saveDataChecks(rows) {

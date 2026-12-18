@@ -96,7 +96,7 @@ export function findIssues(items, records) {
         if (rec && !expChecked.has(`${it.team}:${it.record_id}`)) {
             expChecked.add(`${it.team}:${it.record_id}`);
             const exp = ['exp_audit', 'exp_test', 'exp_trip'].reduce((s, k) => s + Number(rec[k] || 0), 0)
-                      + (rec.exp_extra || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+                      + (rec.exp_extra || []).reduce((s, x) => s + toKRW(Number(x.amount || 0), x.currency || 'KRW', x.date || rec.start_date || rec.contract_date || ''), 0);
             const amtKRW = toKRW(Number(rec.amount || 0), rec.amount_currency || 'KRW', rec.start_date || rec.contract_date || '');
             if (exp > 0 && amtKRW > 0 && exp > amtKRW) {
                 out.push({ ...base, fingerprint: `ex:${exp}:${rec.amount}:${rec.amount_currency}`, rule: 'expense_over',

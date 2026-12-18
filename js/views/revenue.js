@@ -162,6 +162,20 @@ function _profitTargetCard(state, y, team) {
         <span style="font-size:11px;color:var(--text3)">이익 = 입금 확인 수입 − 지출비용(심사·시험·출장·기타·본사정산)</span>
     </div>`;
 }
+// ── 본사 정산 소계 (정산일이 선택 연도인 것, 원화 환산). 상태 없는 옛 항목은 정산일 기준 ──
+function _hqSettleCard(rows, y) {
+    const today = new Date().toLocaleDateString('sv-SE');
+    const sum = { 완료: 0, 예정: 0 };
+    rows.filter(r => r.recordType === 'contract').forEach(r => expenseItems(r, r.startdate || r.contractdate || '')
+        .filter(e => e.kind === '본사정산' && e.date && e.date.slice(0, 4) === String(y))
+        .forEach(e => { sum[e.status || (e.date <= today ? '완료' : '예정')] += e.amount; }));
+    if (!sum.완료 && !sum.예정) return '';
+    return `<div class="stat-card" style="margin:-8px 0 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div class="stat-label" style="margin:0">${y}년 본사 정산</div>
+        <div style="font-size:13px">완료 <b>${fmtM(sum.완료)}</b> · 예정 <b>${fmtM(sum.예정)}</b> · 합계 <b>${fmtM(sum.완료 + sum.예정)}</b></div>
+        <span style="font-size:11px;color:var(--text3)">정산일 기준, 외화는 정산일 분기 환율로 원화 환산</span>
+    </div>`;
+}
 export async function updateProfitTarget(team, val) {
     if (window._store?.getCurrentUser?.() !== '지윤규') return;
     const state = getState(); const y = getCurrentYear();
@@ -206,7 +220,7 @@ export function renderRevenue() {
                         onchange="updateTarget('${team}','${q}',this.value)" style="margin-top:8px">` : ''}
                 </div>`;
             }).join('')}
-        </div>${_profitTargetCard(state, y, team)}`;
+        </div>${_profitTargetCard(state, y, team)}${_hqSettleCard(rows, y)}`;
     }
 
     // ── 월별 목표/실적 카드 ───────────────────────────────────────
