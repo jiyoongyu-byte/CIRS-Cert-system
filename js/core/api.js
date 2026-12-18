@@ -33,7 +33,6 @@ export async function saveMedRecord(record) {
             billing_currencies: record.billingCurrencies || ['KRW','KRW','KRW','KRW','KRW'],
             billing_notes: record.billingNotes || ['','','','',''],
             billing_paid: record.billingPaid || [],              // 차수별 입금 확인
-            hq_ratio: Number(record.hqRatio) || 0,                 // 본사 몫 % (의료기기)
             billing_pass: record.billingPass || [],              // 차수별 대납 표시
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             consult_status: record.consultStatus || '', fail_reason: record.failReason || '',
@@ -190,7 +189,6 @@ export async function loadAllData(state) {
             billingCurrencies: r.billing_currencies || ['KRW','KRW','KRW','KRW','KRW'],
             billingNotes: r.billing_notes || ['','','','',''],
             billingPaid: r.billing_paid || [],
-            hqRatio: Number(r.hq_ratio || 0),
             billingPass: r.billing_pass || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             consultStatus: r.consult_status || '', failReason: r.fail_reason || '',

@@ -1,7 +1,7 @@
 // js/views/dashboard.js — 전체 현황 대시보드
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { fmt, fmtM, toKRW, isPaid, krAmt } from '../core/utils.js';
+import { fmt, fmtM, toKRW, isPaid } from '../core/utils.js';
 import { expireOf } from './alerts.js';   // 인증 만료일 계산 (로그인 갱신 팝업과 같은 기준)
 
 // 차트 인스턴스 보관 (중복 생성 방지)
@@ -38,7 +38,7 @@ export function renderDashboard() {
     // 수입 실적 합계 (입금 확인된 차수만)
     const calcBilled = rows => rows.reduce((s, r) =>
         s + (r.billing || []).reduce((bs, amt, i) => !isPaid(r, i) ? bs :
-            bs + toKRW(krAmt(r, amt), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || ''), 0), 0);
+            bs + toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || ''), 0), 0);
     const totalBilled = calcBilled(allContracts);
 
     // 계약 금액 합계
@@ -361,7 +361,7 @@ function renderDashChart(state, year, contracts, showMoney) {
             const dt = new Date(d);
             if (dt.getFullYear() !== year) return;
             const m   = dt.getMonth();
-            const amt = toKRW(krAmt(r, (r.billing || [])[i]), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || '');
+            const amt = toKRW(Number((r.billing || [])[i] || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || '');
             monthlyActual[m] += amt;
         });
     });

@@ -4,7 +4,7 @@
 // - 컨설팅 이익 = 입금 확인 수입 − 지출비용(심사·시험·출장·기타·본사정산), 오늘까지 (utils.profitOf와 같은 기준)
 
 import { getState, getCurrentUser, getCurrentYear } from '../core/store.js';
-import { toKRW, isPaid, expenseItems, krAmt } from '../core/utils.js';
+import { toKRW, isPaid, expenseItems } from '../core/utils.js';
 import { loadMonthlyReports, saveMonthlyReport, logAudit } from '../core/api.js';
 
 const TEAM_NAME = { med: '의료기기팀', cert: '제품환경인증팀' };
@@ -70,7 +70,7 @@ function billingLines(team, rows) {
             const date = (r.billingDates || [])[i] || '';
             const cur  = (r.billingCurrencies || [])[i] || 'KRW';
             if (!Number(amt) || !date) return;
-            out.push({ r, date, krw: toKRW(krAmt(r, amt), cur, date), amt: Number(amt), cur, paid: isPaid(r, i) });
+            out.push({ r, date, krw: toKRW(Number(amt), cur, date), amt: Number(amt), cur, paid: isPaid(r, i) });
         });
     });
     return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -170,7 +170,7 @@ export function defaultForecast(team, y, m) {
         let revenue = 0;
         (r.billing || []).forEach((amt, i) => {
             const d = (r.billingDates || [])[i] || '';
-            if (Number(amt) && yOf(d) === y && mOf(d) > m) revenue += toKRW(krAmt(r, amt), (r.billingCurrencies || [])[i] || 'KRW', d);
+            if (Number(amt) && yOf(d) === y && mOf(d) > m) revenue += toKRW(Number(amt), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
         // 남은 기간 지출 예정(지출일이 미래인 비용·정산)
         const futureCost = expenseLines(team, [r]).filter(e => !e.undated && yOf(e.date) === y && mOf(e.date) > m).reduce((s, e) => s + e.krw, 0);
