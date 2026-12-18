@@ -49,7 +49,7 @@ export function closeModal(id) {
 }
 
 // ── 수입 내역 분할 그리드 생성 ────────────────────────────────────
-export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bNotes, minN = 1, bPaid = []) {
+export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bNotes, minN = 1, bPaid = [], bPass = []) {
     const el = document.getElementById(contId);
     if (!el) return;
     // 값이 있는 마지막 칸까지 표시 (최소 minN칸)
@@ -74,6 +74,8 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
                 onchange="markBillingPaid('${prefix}',${i},'${totalId}')"> 완료</label>
             <span style="cursor:pointer;color:var(--danger)" title="삭제" onclick="removeBillingItem('${prefix}',${i})">✕</span>
             <input type="text" class="bi-note" id="${prefix}-bn${i}" value="${_escAttr((bNotes||[])[i])}" placeholder="내역 (예: 1. ○○ 품목 계약금, 2. ××품목 시험비)">
+            <label class="bi-pass" title="고객 대신 받아 그대로 내보내는 돈(심사비 등). 체크하면 수입실적·잔액 계산에서 빠집니다. 같은 금액을 지출비용에도 입력하세요."><input type="checkbox" id="${prefix}-bx${i}" ${(bPass||[])[i] === true ? 'checked' : ''}
+                onchange="calcBilling('${prefix}','${totalId}')"> 대납</label>
         </div>`;
     }).join('');
     _prefillModalRates(prefix); // 사이드바 환율 자동 pre-fill
@@ -116,6 +118,7 @@ export function calcBilling(p, tId) {
         const no = document.getElementById(`${p}-bno${i}`);
         if (no) no.textContent = `${i + 1}차 수입` + (bDate > today && !document.getElementById(`${p}-bp${i}`)?.checked ? ' (예정)' : '');
         if (!document.getElementById(`${p}-bp${i}`)?.checked || (bDate && bDate > today)) continue; // 입금 확인된 차수만
+        if (document.getElementById(`${p}-bx${i}`)?.checked) continue;   // 대납은 수입합계·잔액에서 제외
         const bKrw = toKRWLocal(bAmt, bCur);
         bKRW  += bKrw;
         // 같은 통화면 직접 합산, 다른 통화면 KRW 경유 역환산
@@ -178,6 +181,9 @@ export function getBillingNotes(p) {
 export function getBillingPaid(p) {
     return Array.from({length:_bCount(p)}, (_,i) => !!document.getElementById(`${p}-bp${i}`)?.checked);
 }
+export function getBillingPass(p) {
+    return Array.from({length:_bCount(p)}, (_,i) => !!document.getElementById(`${p}-bx${i}`)?.checked);
+}
 // 입금 체크: 날짜가 비었거나 미래면 오늘로 (날짜 = 실제 입금일, 수정 가능)
 export function markBillingPaid(p, i, tId) {
     const d = document.getElementById(`${p}-bd${i}`), today = new Date().toLocaleDateString('sv-SE');
@@ -186,12 +192,12 @@ export function markBillingPaid(p, i, tId) {
 }
 // 수입 칸 추가/삭제 — 현재 값으로 그리드 재생성
 export function addBillingItem(p) {
-    buildBillingGrid(_bGrid(p), _bTotal(p), p, getBillingValues(p), getBillingDates(p), getBillingCurrencies(p), getBillingNotes(p), _bCount(p) + 1, getBillingPaid(p));
+    buildBillingGrid(_bGrid(p), _bTotal(p), p, getBillingValues(p), getBillingDates(p), getBillingCurrencies(p), getBillingNotes(p), _bCount(p) + 1, getBillingPaid(p), getBillingPass(p));
 }
 export function removeBillingItem(p, idx) {
-    const v = getBillingValues(p), d = getBillingDates(p), c = getBillingCurrencies(p), n = getBillingNotes(p), pd = getBillingPaid(p);
-    [v, d, c, n, pd].forEach(a => a.splice(idx, 1));
-    buildBillingGrid(_bGrid(p), _bTotal(p), p, v, d, c, n, 1, pd);
+    const v = getBillingValues(p), d = getBillingDates(p), c = getBillingCurrencies(p), n = getBillingNotes(p), pd = getBillingPaid(p), px = getBillingPass(p);
+    [v, d, c, n, pd, px].forEach(a => a.splice(idx, 1));
+    buildBillingGrid(_bGrid(p), _bTotal(p), p, v, d, c, n, 1, pd, px);
 }
 
 // ── 의료기기팀 모달 ───────────────────────────────────────────────
@@ -283,7 +289,7 @@ export function editMed(id) {
         const cb = document.querySelector(`#m-stage-wrap input[value="${st}"]`);
         if (cb) { cb.checked = true; cb.parentElement.style.background = 'var(--med-light)'; cb.parentElement.style.color = 'var(--med)'; }
     });
-    buildBillingGrid('medBillingGrid','medBillingTotal','m', r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid);
+    buildBillingGrid('medBillingGrid','medBillingTotal','m', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass);
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('med', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원
@@ -355,7 +361,7 @@ export function editCert(id) {
         if (el) el.value = val || '';
     });
     toggleCertTypeEtc();
-    buildBillingGrid('certBillingGrid','certBillingTotal','c', r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid);
+    buildBillingGrid('certBillingGrid','certBillingTotal','c', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass);
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('cert', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원

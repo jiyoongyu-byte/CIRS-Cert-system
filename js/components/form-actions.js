@@ -4,10 +4,10 @@ import { getState, getCurrentYear, getCurrentUser, getMedEditId, getCertEditId,
          getMedIsContract, getCertIsContract, setMedEditId, setCertEditId,
          getEditingTaskId, setEditingTaskId, getCompletingTaskId,
          getEditingEduId, setEditingEduId, saveState, getQualData } from '../core/store.js';
-import { uid, sanitize, toKRW, fmt, fmtM, quarter, isPaid } from '../core/utils.js';
+import { uid, sanitize, toKRW, fmt, fmtM, quarter, isPaid, maskPass } from '../core/utils.js';
 import { saveMedRecord, saveCertRecord, deleteMedRecord, deleteCertRecord, logAudit, setArchived, syncHqSettlements,
          woCreate, woUpdate, woTransition, loadWorkOrders } from '../core/api.js';
-import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, MED_STAGES, closeModal } from './modal.js';
+import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, getBillingPass, MED_STAGES, closeModal } from './modal.js';
 
 // ── 의료기기팀 저장 ───────────────────────────────────────────────
 export async function saveMed() {
@@ -55,6 +55,7 @@ export async function saveMed() {
         billingCurrencies: isContract ? getBillingCurrencies('m') : ['KRW','KRW','KRW','KRW','KRW'],
         billingNotes:   isContract ? getBillingNotes('m') : ['','','','',''],
         billingPaid:    isContract ? getBillingPaid('m') : [],
+        billingPass:    isContract ? getBillingPass('m') : [],
         renewcycle:   document.getElementById('m-renewcycle')?.value || '',
         expiredate:   document.getElementById('m-expiredate')?.value || '',
         consultStatus: document.getElementById('m-consult-status')?.value || '',
@@ -83,6 +84,7 @@ export async function saveMed() {
     };
 
     // 저장 실패 시 롤백을 위해 기존 레코드 보존
+    maskPass(record);   // 대납 차수는 수입·잔액 계산에서 제외
     const prevMed = editId ? state.med.find(x => x.id === editId) : null;
     const prevMedCopy = prevMed ? {...prevMed} : null;
     // 보관 정보는 수정 화면에 없으므로 기존 값 유지
@@ -170,6 +172,7 @@ export async function saveCert() {
         billingCurrencies: isContract ? getBillingCurrencies('c') : ['KRW','KRW','KRW','KRW','KRW'],
         billingNotes:   isContract ? getBillingNotes('c') : ['','','','',''],
         billingPaid:    isContract ? getBillingPaid('c') : [],
+        billingPass:    isContract ? getBillingPass('c') : [],
         renewcycle: document.getElementById('c-renewcycle')?.value || '',
         expiredate: document.getElementById('c-expiredate')?.value || '',
         failReason: document.getElementById('c-fail-reason')?.value || '',
@@ -199,6 +202,7 @@ export async function saveCert() {
     };
 
     // 저장 실패 시 롤백을 위해 기존 레코드 보존
+    maskPass(record);   // 대납 차수는 수입·잔액 계산에서 제외
     const prevCert = editId ? state.cert.find(x => x.id === editId) : null;
     const prevCertCopy = prevCert ? {...prevCert} : null;
     // 보관 정보는 수정 화면에 없으므로 기존 값 유지

@@ -4,6 +4,8 @@
 const SUPABASE_URL = 'https://dbbpyrrxgpphfdqvpsva.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRiYnB5cnJ4Z3BwaGZkcXZwc3ZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNjU2MTgsImV4cCI6MjA5NTk0MTYxOH0.R3SGiIuHsvlJC293141oSmbbV47nkrEitDVBMBFkdbg';
 
+import { maskPass } from './utils.js';
+
 export let sb = null;
 export function initSb() {
     if (window.supabase && !sb) {
@@ -26,11 +28,12 @@ export async function saveMedRecord(record) {
             start_date: record.startdate || null, due_date: record.duedate || null, issue_date: record.issuedate || null,
             status: record.status || '진행중',
             amount: record.amount || 0, amount_currency: record.amountCurrency || 'KRW',
-            billing: record.billing || [0,0,0,0,0],
+            billing: record.billingRaw || record.billing || [0,0,0,0,0],
             billing_dates: record.billingDates || ['','','','',''],
             billing_currencies: record.billingCurrencies || ['KRW','KRW','KRW','KRW','KRW'],
             billing_notes: record.billingNotes || ['','','','',''],
             billing_paid: record.billingPaid || [],              // 차수별 입금 확인
+            billing_pass: record.billingPass || [],              // 차수별 대납 표시
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             consult_status: record.consultStatus || '', fail_reason: record.failReason || '',
             note: record.note || '', contact_name: record.contactName || '',
@@ -70,11 +73,12 @@ export async function saveCertRecord(record) {
             stage: record.stage || '', issue_date: record.issuedate || null, due_date: record.duedate || null,
             contracted: record.contracted || '미계약',
             amount: record.amount || 0, amount_currency: record.amountCurrency || 'KRW',
-            billing: record.billing || [0,0,0,0,0],
+            billing: record.billingRaw || record.billing || [0,0,0,0,0],
             billing_dates: record.billingDates || ['','','','',''],
             billing_currencies: record.billingCurrencies || ['KRW','KRW','KRW','KRW','KRW'],
             billing_notes: record.billingNotes || ['','','','',''],
             billing_paid: record.billingPaid || [],              // 차수별 입금 확인
+            billing_pass: record.billingPass || [],              // 차수별 대납 표시
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             fail_reason: record.failReason || '', note: record.note || '',
             contact_name: record.contactName || '', contact_phone: record.contactPhone || '',
@@ -225,6 +229,7 @@ export async function loadAllData(state) {
             billingCurrencies: r.billing_currencies || ['KRW','KRW','KRW','KRW','KRW'],
             billingNotes: r.billing_notes || ['','','','',''],
             billingPaid: r.billing_paid || [],
+            billingPass: r.billing_pass || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             consultStatus: r.consult_status || '', failReason: r.fail_reason || '',
             note: r.note || '', contactName: r.contact_name || '',
@@ -239,7 +244,7 @@ export async function loadAllData(state) {
             location: r.location || '', winProb: r.win_prob || '',
             expectedMonth: r.expected_month || '', expectedAmount: Number(r.expected_amount || 0),
             renewConsulted: !!r.renew_consulted,
-        }));
+        })).map(maskPass);   // 대납 차수는 수입·잔액 계산에서 제외
 
         state.med.forEach(r => r.expExtra.push(...(hqBy[`med:${r.id}`] || [])));
 
@@ -255,6 +260,7 @@ export async function loadAllData(state) {
             billingCurrencies: r.billing_currencies || ['KRW','KRW','KRW','KRW','KRW'],
             billingNotes: r.billing_notes || ['','','','',''],
             billingPaid: r.billing_paid || [],
+            billingPass: r.billing_pass || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             failReason: r.fail_reason || '', note: r.note || '',
             contactName: r.contact_name || '', contactPhone: r.contact_phone || '',
@@ -270,7 +276,7 @@ export async function loadAllData(state) {
             location: r.location || '', winProb: r.win_prob || '',
             expectedMonth: r.expected_month || '', expectedAmount: Number(r.expected_amount || 0),
             renewConsulted: !!r.renew_consulted,
-        }));
+        })).map(maskPass);   // 대납 차수는 수입·잔액 계산에서 제외
         state.cert.forEach(r => r.expExtra.push(...(hqBy[`cert:${r.id}`] || [])));
 
         const rd = rR.data?.data || {};

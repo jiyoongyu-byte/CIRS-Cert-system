@@ -115,6 +115,15 @@ export function isPaid(r, i) {
     return (r.billingPaid || [])[i] === true && (!d || d <= new Date().toLocaleDateString('sv-SE'));
 }
 
+// ── 대납 차수 가리기: 고객 대신 받아 그대로 내보내는 돈(심사비 등)은 수입·잔액 계산에서 뺌 ──
+// 원래 금액은 billingRaw에 보관하고, 화면 계산이 쓰는 billing에서는 대납 차수를 0으로 둠
+export function maskPass(r) {
+    r.billingRaw = (r.billingRaw || r.billing || []).slice();
+    r.billingPass = r.billingPass || [];
+    r.billing = r.billingRaw.map((v, i) => r.billingPass[i] === true ? 0 : v);
+    return r;
+}
+
 // ── 지출 내역 (정산 공통): 고정 3칸 + 기타 행. 금액은 원화 환산값, 지출일 없으면 기준일(계약일) ──
 // 종류는 '비용' / '본사정산' 두 가지 (옛 '정산'은 본사정산으로 읽음). 본사정산은 통화(currency)·상태(status) 있음
 export function expenseItems(r, baseDate = '') {
@@ -126,7 +135,13 @@ export function expenseItems(r, baseDate = '') {
                  amount: toKRW(Number(x.amount || 0), x.currency || 'KRW', x.date || baseDate),
                  date: x.date || baseDate, undated: !x.date, status: x.status || '' };
     });
-    return [...fixed, ...extra].filter(e => e.amount);
+    // 대납으로 받은 돈은 수입에서 빠지므로, 같은 금액을 지출에서 덜어 실수익이 맞게 함 (입금 확인된 차수만)
+    const pass = (r.billingRaw || []).map((v, i) => {
+        if ((r.billingPass || [])[i] !== true || !isPaid(r, i)) return { amount: 0 };
+        const d = (r.billingDates || [])[i] || '';
+        return { label: '대납 수령', kind: '비용', amount: -toKRW(Number(v || 0), (r.billingCurrencies || [])[i] || 'KRW', d), date: d || baseDate, undated: !d };
+    });
+    return [...fixed, ...extra, ...pass].filter(e => e.amount);
 }
 
 // ── 실 수익 (공통 기준): 입금 확인 수입 − 지출. y년 날짜이면서 오늘까지인 것만 ──

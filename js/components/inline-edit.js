@@ -2,13 +2,13 @@
 
 import { getState, getCurrentUser } from '../core/store.js';
 import { saveMedRecord, saveCertRecord, logAudit } from '../core/api.js';
-import { sanitize, tt, quarter } from '../core/utils.js';
+import { sanitize, quarter } from '../core/utils.js';
 
-const MODAL = '@modal', LOCK = '@lock';   // 수정 창으로 열기 / 수정 불가
-// 표의 칸 순서 → 수정할 필드 (빈 값 = 반응 없음: 순번·진행단계(기존 클릭 수정)·관리)
+const MODAL = '@modal';   // 수정 창으로 열기
+// 표의 칸 순서 → 수정할 필드 (빈 값 = 반응 없음: 진행단계(기존 클릭 수정)·관리. 순번 = 수정 창)
 const TABLES = {
-    medContractTable:  { team: 'med',  cols: ['', 'client', MODAL, MODAL, 'product', 'manager', 'startdate', 'duedate', 'issuedate', LOCK, 'amount', MODAL, '', MODAL, ''] },
-    certContractTable: { team: 'cert', cols: ['', 'client', MODAL, 'manager', 'contractdate', 'duedate', 'issuedate', LOCK, 'amount', MODAL, '', 'contracted', ''] },
+    medContractTable:  { team: 'med',  cols: [MODAL, 'client', MODAL, MODAL, 'product', 'manager', 'startdate', 'duedate', 'issuedate', 'amount', MODAL, '', MODAL, ''] },
+    certContractTable: { team: 'cert', cols: [MODAL, 'client', MODAL, 'manager', 'contractdate', 'duedate', 'issuedate', 'amount', MODAL, '', 'contracted', ''] },
 };
 const LABEL = { client: '업체명', product: '제품명/모델', manager: '담당자', startdate: '계약일', contractdate: '계약일',
     duedate: '완료목표', issuedate: '인증일', amount: '계약금액', contracted: '상태' };
@@ -23,7 +23,6 @@ document.addEventListener('dblclick', e => {
     const field = cfg.cols[td.cellIndex];
     const r = (getState()[cfg.team] || []).find(x => x.id === id);
     if (!r || !field) return;
-    if (field === LOCK) return alert(tt('최초상담일·최초계약일은 한 번 정하면 수정할 수 없습니다.', '首次咨询日·首次合同日一经确定不可修改。'));
     if (field === MODAL) return (cfg.team === 'med' ? window.editMed : window.editCert)?.(id);
     startEdit(td, cfg.team, r, field);
 });
