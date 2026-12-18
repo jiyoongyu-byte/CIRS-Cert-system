@@ -632,6 +632,16 @@ export function addHqSettle(team = 'med') {
     if (wrap) _appendRow(wrap, _hqRowHtml(team, { date: new Date().toISOString().slice(0, 10), status: '예정' }));
 }
 window.addHqSettle = addHqSettle;
+// 의료기기: 계약 금액의 일정 비율을 본사 정산 예정액으로 넣음 (예시 금액, 담당자가 확인 후 수정)
+export function addHqSettleRatio(pct) {
+    const amt = Number(document.getElementById('m-amount')?.value || 0), wrap = document.getElementById('m-hq-settle-wrap');
+    if (!amt) return alert('계약 금액을 먼저 입력하세요.');
+    if (!wrap) return;
+    _appendRow(wrap, _hqRowHtml('med', { label: `본사 정산 (${pct}%)`, currency: document.getElementById('m-amount-currency')?.value || 'KRW',
+        amount: Math.round(amt * pct / 100), date: new Date().toLocaleDateString('sv-SE'), status: '예정' }));
+    calcTotalExpense('med');
+}
+window.addHqSettleRatio = addHqSettleRatio;
 
 export function getDynamicExpenses(p) {
     const rows = ['dynamic-expense-wrap', 'hq-settle-wrap']
