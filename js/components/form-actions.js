@@ -50,6 +50,7 @@ export async function saveMed() {
         status:       statusVal,
         amount:       isContract ? Number(document.getElementById('m-amount')?.value || 0) : 0,
         amountCurrency: document.getElementById('m-amount-currency')?.value || 'KRW',
+        hqRatio:      isContract ? Math.min(100, Math.max(0, Number(document.getElementById('m-hq-ratio')?.value || 0))) : 0,
         billing:        isContract ? getBillingValues('m') : [0,0,0,0,0],
         billingDates:   isContract ? getBillingDates('m')  : ['','','','',''],
         billingCurrencies: isContract ? getBillingCurrencies('m') : ['KRW','KRW','KRW','KRW','KRW'],

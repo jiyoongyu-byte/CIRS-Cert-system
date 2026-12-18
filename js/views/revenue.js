@@ -1,7 +1,7 @@
 // js/views/revenue.js — 수입계획 및 실적 뷰
 
 import { getState, getCurrentYear, getRevTeam, setRevTeam, ensureRevYear } from '../core/store.js';
-import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid, expenseItems } from '../core/utils.js';
+import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid, expenseItems, krAmt } from '../core/utils.js';
 
 let chartRevMixed    = null;
 let chartTopServices = null;
@@ -95,7 +95,7 @@ function _topNumbers(rows, actual, target, y) {
     rows.forEach(r => (r.billing || []).forEach((amt, i) => {
         const d = (r.billingDates || [])[i] || '';
         if (d && isPaid(r, i) && d.slice(0, 7) === today.slice(0, 7))
-            monthAct += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
+            monthAct += toKRW(krAmt(r, amt), (r.billingCurrencies || [])[i] || 'KRW', d);
     }));
     const mTarget = _getMonthlyTarget(target);
     const annual = mTarget.reduce((s, v) => s + v, 0);
@@ -119,7 +119,7 @@ function _getMonthlyActual(rows, y) {
             if (!d || new Date(d).getFullYear() !== y) return;
             if (!isPaid(r, i)) return;   // 입금 확인된 차수만 (분기 카드·상단 숫자와 같은 기준)
             const m = new Date(d).getMonth();
-            monthly[m] += toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', d);
+            monthly[m] += toKRW(krAmt(r, amt), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
     });
     return monthly;
@@ -247,7 +247,7 @@ export function renderRevenue() {
                 const paid   = (r.billing || []).reduce((s, v, bi) => {
                     const bd = (r.billingDates || [])[bi] || '';
                     if (!isPaid(r, bi)) return s;   // 입금 확인된 차수만
-                    return s + toKRW(Number(v || 0), (r.billingCurrencies || [])[bi] || 'KRW', bd);
+                    return s + toKRW(krAmt(r, v), (r.billingCurrencies || [])[bi] || 'KRW', bd);
                 }, 0);
                 const total  = toKRW(Number(r.amount || 0), _cur, r.startdate || r.contractdate || '');
                 // 잔액: 환산 없이 계약 통화로 직접 차감
@@ -442,7 +442,7 @@ function renderSvcChart(rows, team, y) {
                 const n  = Number(v || 0);
                 if (!n || !bd || !isPaid(r, i)) return;   // 입금 확인된 차수만
                 if (new Date(bd).getFullYear() !== y) return;
-                put(keyOf(r), toKRW(n, (r.billingCurrencies || [])[i] || 'KRW', bd), r);
+                put(keyOf(r), toKRW(krAmt(r, n), (r.billingCurrencies || [])[i] || 'KRW', bd), r);
             });
         });
         // 실 수익 — 지출비용(심사·시험·출장·기타·본사정산) 차감. 공통 지출 내역(utils.expenseItems), 지출일 미입력 시 계약일 기준
@@ -563,7 +563,7 @@ export function exportRevenueExcel() {
         const paid  = (r.billing || []).reduce((s, v, bi) => {
             const bd = (r.billingDates || [])[bi] || '';
             if (!isPaid(r, bi)) return s;                  // 입금 확인된 차수만
-            return s + toKRW(Number(v || 0), (r.billingCurrencies || [])[bi] || 'KRW', bd);
+            return s + toKRW(krAmt(r, v), (r.billingCurrencies || [])[bi] || 'KRW', bd);
         }, 0);
         const paidSame = (r.billing || []).reduce((s, v, bi) => {
             const bd = (r.billingDates || [])[bi] || '';

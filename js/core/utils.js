@@ -115,6 +115,9 @@ export function isPaid(r, i) {
     return (r.billingPaid || [])[i] === true && (!d || d <= new Date().toLocaleDateString('sv-SE'));
 }
 
+// ── 한국지사 몫: 본사 몫 %(hqRatio, 의료기기 계약만 가짐)를 뺀 금액. 수입실적 집계에만 쓰고 고객 잔금 계산에는 쓰지 않음 ──
+export const krAmt = (r, v) => Number(v || 0) * (100 - (Number(r.hqRatio) || 0)) / 100;
+
 // ── 대납 차수 가리기: 고객 대신 받아 그대로 내보내는 돈(심사비 등)은 수입·잔액 계산에서 뺌 ──
 // 원래 금액은 billingRaw에 보관하고, 화면 계산이 쓰는 billing에서는 대납 차수를 0으로 둠
 export function maskPass(r) {
@@ -140,7 +143,8 @@ export function expenseItems(r, baseDate = '') {
         const d = (r.billingDates || [])[i] || '';
         return { label: '대납 수령', kind: '비용', amount: -toKRW(Number(v || 0), (r.billingCurrencies || [])[i] || 'KRW', d), date: d || baseDate, undated: !d };
     });
-    return [...fixed, ...extra, ...pass].filter(e => e.amount);
+    const hq = Number(r.hqRatio) > 0;   // 본사 몫 %를 넣은 계약은 금액으로 입력한 본사정산을 무시 (이중 차감 방지)
+    return [...fixed, ...extra, ...pass].filter(e => e.amount && !(hq && e.kind === '본사정산'));
 }
 
 // ── 실 수익 (공통 기준): 입금 확인 수입 − 지출. y년 날짜이면서 오늘까지인 것만 ──
@@ -151,7 +155,7 @@ export function profitOf(rows, y) {
     rows.filter(r => r.recordType === 'contract').forEach(r => {
         (r.billing || []).forEach((v, i) => {
             const d = (r.billingDates || [])[i] || '';
-            if (Number(v) && isPaid(r, i) && inY(d)) income += toKRW(Number(v), (r.billingCurrencies || [])[i] || 'KRW', d);
+            if (Number(v) && isPaid(r, i) && inY(d)) income += toKRW(krAmt(r, v), (r.billingCurrencies || [])[i] || 'KRW', d);
         });
         expenseItems(r, r.startdate || r.contractdate || '').forEach(e => { if (inY(e.date)) expense += e.amount; });
     });
@@ -170,7 +174,7 @@ export function getBilledActual(teamRows, y) {
                 if (!amt || !isPaid(r, i)) return;   // 입금 확인된 차수만 실적
                 const cur = (r.billingCurrencies || [])[i] || 'KRW';
                 const ds = (r.billingDates || [])[i];
-                const krw = toKRW(Number(amt), cur, ds);
+                const krw = toKRW(krAmt(r, amt), cur, ds);
                 let qn = 'q1';
                 if (ds) {
                     if (new Date(ds).getFullYear() !== y) return;

@@ -157,11 +157,14 @@ export function calcBilling(p, tId) {
         remainLabel   = `${fmt(Math.round(tAmt - bOrig))} ${tCur}`;
     }
 
+    // 본사 몫 %가 있으면(의료기기) 수입합계 중 한국 몫을 함께 표시
+    const hq = p === 'm' ? Math.min(100, Math.max(0, Number(document.getElementById('m-hq-ratio')?.value || 0))) : 0;
+    const hqHtml = hq > 0 ? `<span title="수입실적에는 한국 몫만 집계됩니다">한국 몫 ${100 - hq}% <strong>${fmtM(Math.round(bKRW * (100 - hq) / 100))}</strong></span>` : '';
     const el = document.getElementById(tId);
     if (el) el.innerHTML =
         `<span>계약총액 <strong>${contractLabel}</strong></span>` +
         `<span>수입합계 <strong>${paidLabel}</strong></span>` +
-        warnHtml +
+        warnHtml + hqHtml +
         `<span class="billing-remain">잔액 <strong${(tCur === 'KRW' ? tKRW - bKRW : tAmt - bOrig) < 0
             ? ' style="color:var(--danger)" title="입금 초과 — 계약금액·차수 금액을 확인하세요"' : ''}>${remainLabel}</strong></span>`;   // 음수 잔액 빨강
 }
@@ -208,7 +211,7 @@ export function openMedModal(type) {
     window._staff?.ensureOption('m-manager', '');   // 신규: 재직 구성원만
     document.getElementById('modal-med')?.classList.add('open');
     ['m-client','m-product','m-grade','m-biztype','m-manager','m-startdate','m-duedate','m-issuedate',
-     'm-status','m-progress','m-amount','m-amount-currency','m-consult-status',
+     'm-status','m-progress','m-amount','m-amount-currency','m-hq-ratio','m-consult-status',
      'm-fail-reason','m-consult-etc','m-quote-date','m-quote-amount','m-quote-file',
      'm-contact-name','m-contact-phone','m-contact-email','m-note','m-renewcycle','m-expiredate',
      'm-exp-audit','m-exp-test','m-exp-trip','m-expense',
@@ -268,7 +271,7 @@ export function editMed(id) {
         'm-biztype': r.biztype, 'm-manager': r.manager, 'm-startdate': r.startdate,
         'm-duedate': r.duedate, 'm-issuedate': r.issuedate, 'm-status': r.status || '진행중',
         'm-progress': r.progress, 'm-amount': r.amount || '',
-        'm-amount-currency': r.amountCurrency || 'KRW',
+        'm-amount-currency': r.amountCurrency || 'KRW', 'm-hq-ratio': r.hqRatio || '',
         'm-consult-status': r.consultStatus, 'm-fail-reason': r.failReason,
         'm-note': r.note, 'm-quote-amount': r.quoteAmount || '',
         'm-renewcycle': r.renewcycle, 'm-expiredate': r.expiredate,
