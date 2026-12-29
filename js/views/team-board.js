@@ -14,6 +14,9 @@ function fmtAmt(amount, currency) {
     return `<td style="text-align:right;white-space:nowrap">${fmt(amount || 0)} ${currency || 'KRW'}</td>`;
 }
 
+// 품목이 여러 개인 계약: 품목명 뒤에 ' 외 N건'
+const moreItems = r => (r.items || []).length >= 2 ? ` 외 ${r.items.length - 1}건` : '';
+
 // ── 잔금 계산 (계약금액 - 수입실적), 좌측 정렬 ────────────────────
 // 해당 건에 환율이 필요한데 분기 환율이 비어 있는지 검사
 function hasMissingRate(r, contractDate) {
@@ -139,7 +142,7 @@ export function renderMedContract() {
             <td class="client-name" style="white-space:normal;word-break:break-word;max-width:160px">${sanitize(r.client)}</td>
             <td style="white-space:normal;word-break:break-word;max-width:110px">${sanitize(r.grade || '')}</td>
             <td>${sanitize(r.biztype || '')}</td>
-            <td style="white-space:normal;word-break:break-word;max-width:180px">${sanitize(r.product || '')}</td>
+            <td style="white-space:normal;word-break:break-word;max-width:180px">${sanitize(r.product || '')}${moreItems(r)}</td>
             <td>${sanitize(r.manager || '')}</td>
             <td>${sanitize(r.startdate || '')}</td>
             <td>${sanitize(r.duedate || '')}</td>
@@ -299,7 +302,7 @@ export function renderCertContract() {
     }
 
     tbody.innerHTML = data.map((r, i) => {
-        const itemCol = [certLabel(r), r.etcMemo].filter(Boolean).join(' / ');
+        const itemCol = [certLabel(r), r.etcMemo].filter(Boolean).join(' / ') + moreItems(r);
         return `<tr data-id="${r.id}" title="${tt('칸을 더블클릭하면 수정', '双击单元格修改')}">
             <td>${i + 1}</td>
             <td class="client-name" style="white-space:normal;word-break:break-word;max-width:160px">${sanitize(r.client)}</td>

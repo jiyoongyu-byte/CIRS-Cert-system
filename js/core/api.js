@@ -34,6 +34,7 @@ export async function saveMedRecord(record) {
             billing_notes: record.billingNotes || ['','','','',''],
             billing_paid: record.billingPaid || [],              // 차수별 입금 확인
             billing_pass: record.billingPass || [],              // 차수별 대납 표시
+            items: record.items || [], billing_item: record.billingItem || [],   // 품목 여러 개: 품목 목록 · 차수별 품목 번호
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             consult_status: record.consultStatus || '', fail_reason: record.failReason || '',
             note: record.note || '', contact_name: record.contactName || '',
@@ -79,6 +80,7 @@ export async function saveCertRecord(record) {
             billing_notes: record.billingNotes || ['','','','',''],
             billing_paid: record.billingPaid || [],              // 차수별 입금 확인
             billing_pass: record.billingPass || [],              // 차수별 대납 표시
+            items: record.items || [], billing_item: record.billingItem || [],   // 품목 여러 개: 품목 목록 · 차수별 품목 번호
             renew_cycle: record.renewcycle || '', expire_date: record.expiredate || null,
             fail_reason: record.failReason || '', note: record.note || '',
             contact_name: record.contactName || '', contact_phone: record.contactPhone || '',
@@ -230,6 +232,7 @@ export async function loadAllData(state) {
             billingNotes: r.billing_notes || ['','','','',''],
             billingPaid: r.billing_paid || [],
             billingPass: r.billing_pass || [],
+            items: r.items || [], billingItem: r.billing_item || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             consultStatus: r.consult_status || '', failReason: r.fail_reason || '',
             note: r.note || '', contactName: r.contact_name || '',
@@ -261,6 +264,7 @@ export async function loadAllData(state) {
             billingNotes: r.billing_notes || ['','','','',''],
             billingPaid: r.billing_paid || [],
             billingPass: r.billing_pass || [],
+            items: r.items || [], billingItem: r.billing_item || [],
             renewcycle: r.renew_cycle || '', expiredate: r.expire_date || '',
             failReason: r.fail_reason || '', note: r.note || '',
             contactName: r.contact_name || '', contactPhone: r.contact_phone || '',

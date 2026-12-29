@@ -23,6 +23,7 @@ document.addEventListener('dblclick', e => {
     const field = cfg.cols[td.cellIndex];
     const r = (getState()[cfg.team] || []).find(x => x.id === id);
     if (!r || !field) return;
+    if (field === 'amount' && (r.items || []).length >= 2) return (cfg.team === 'med' ? window.editMed : window.editCert)?.(id);   // 품목 여러 개: 금액은 수정 창에서
     if (field === MODAL) return (cfg.team === 'med' ? window.editMed : window.editCert)?.(id);
     startEdit(td, cfg.team, r, field);
 });

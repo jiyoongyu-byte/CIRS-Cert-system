@@ -7,7 +7,7 @@ import { getState, getCurrentYear, getCurrentUser, getMedEditId, getCertEditId,
 import { uid, sanitize, toKRW, fmt, fmtM, quarter, isPaid, maskPass } from '../core/utils.js';
 import { saveMedRecord, saveCertRecord, deleteMedRecord, deleteCertRecord, logAudit, setArchived, syncHqSettlements,
          woCreate, woUpdate, woTransition, loadWorkOrders } from '../core/api.js';
-import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, getBillingPass, MED_STAGES, closeModal } from './modal.js';
+import { getBillingValues, getBillingDates, getBillingCurrencies, getBillingNotes, getBillingPaid, getBillingPass, getItems, getBillingItemIdx, MED_STAGES, closeModal } from './modal.js';
 
 // ── 의료기기팀 저장 ───────────────────────────────────────────────
 export async function saveMed() {
@@ -18,6 +18,7 @@ export async function saveMed() {
     const editId = getMedEditId();
     const isContract = getMedIsContract();
     const id     = editId || uid();
+    if (isContract) { const prob = _itemsProblem(getItems('m')); if (prob) { alert(prob); return; } }
     const startdate = document.getElementById('m-startdate')?.value || '';
     // 계약 건의 기준연도 = 계약일 연도 (계약일 없으면 기존 방식)
     const y      = (isContract && startdate) ? parseInt(startdate.slice(0, 4))
@@ -56,6 +57,8 @@ export async function saveMed() {
         billingNotes:   isContract ? getBillingNotes('m') : ['','','','',''],
         billingPaid:    isContract ? getBillingPaid('m') : [],
         billingPass:    isContract ? getBillingPass('m') : [],
+        items:          isContract ? _itemsFor('mi_', id, getItems('m')) : [],
+        billingItem:    isContract && getItems('m').length >= 2 ? getBillingItemIdx('m') : [],
         renewcycle:   document.getElementById('m-renewcycle')?.value || '',
         expiredate:   document.getElementById('m-expiredate')?.value || '',
         consultStatus: document.getElementById('m-consult-status')?.value || '',
@@ -141,6 +144,7 @@ export async function saveCert() {
     const editId = getCertEditId();
     const isContract = getCertIsContract();
     const id     = editId || uid();
+    if (isContract) { const prob = _itemsProblem(getItems('c')); if (prob) { alert(prob); return; } }
     const certtype = document.getElementById('c-certtype')?.value || '';
     // 기타 인증명칭 (인증 종류가 '기타'일 때만 사용)
     const certtypeRaw = certtype === '기타'
@@ -173,6 +177,8 @@ export async function saveCert() {
         billingNotes:   isContract ? getBillingNotes('c') : ['','','','',''],
         billingPaid:    isContract ? getBillingPaid('c') : [],
         billingPass:    isContract ? getBillingPass('c') : [],
+        items:          isContract ? _itemsFor('ci_', id, getItems('c')) : [],
+        billingItem:    isContract && getItems('c').length >= 2 ? getBillingItemIdx('c') : [],
         renewcycle: document.getElementById('c-renewcycle')?.value || '',
         expiredate: document.getElementById('c-expiredate')?.value || '',
         failReason: document.getElementById('c-fail-reason')?.value || '',
@@ -575,6 +581,19 @@ window.saveQualData     = saveQualData;
 window.updateQualRemark = updateQualRemark;
 window.toggleQualStrike = toggleQualStrike;
 window.updateTarget     = updateTarget;
+
+// 품목 목록에 id 부여: 1번 품목은 계약의 기본 품목 id, 나머지는 새 id (이미 있는 id는 유지). 1개 이하면 빈 목록
+function _itemsFor(pre, recId, list) {
+    if (list.length < 2) return [];
+    return list.map((it, k) => ({ id: k === 0 ? pre + recId : (it.id && it.id !== pre + recId ? it.id : `${pre}${recId}_${uid()}`), name: sanitize(it.name), amount: it.amount }));
+}
+// 품목 여러 개일 때 입력 확인 (문제 있으면 안내 문구, 없으면 '')
+function _itemsProblem(list) {
+    if (list.length < 2) return '';
+    if (list.some(it => !it.name)) return '품목명을 모두 입력하세요.';
+    if (list.some(it => !(it.amount > 0))) return '품목 금액을 모두 입력하세요.';
+    return '';
+}
 
 // ── 본사 정산 저장 (업체 행 저장 뒤 hq_settlements 표에 반영) ────────
 const _isHqItem = x => x.kind === '본사정산' || x.kind === '정산';

@@ -49,12 +49,13 @@ export function closeModal(id) {
 }
 
 // ── 수입 내역 분할 그리드 생성 ────────────────────────────────────
-export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bNotes, minN = 1, bPaid = [], bPass = []) {
+export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bNotes, minN = 1, bPaid = [], bPass = [], bItem = []) {
     const el = document.getElementById(contId);
     if (!el) return;
     // 값이 있는 마지막 칸까지 표시 (최소 minN칸)
     let n = minN;
     (bArr || []).forEach((v, i) => { if (Number(v) || (bDates || [])[i] || (bNotes || [])[i]) n = Math.max(n, i + 1); });
+    const items = getItems(prefix);   // 품목이 2개 이상이면 차수마다 품목 선택 칸 표시
     // 열 제목 (입금완료 체크는 날짜 바로 옆)
     el.innerHTML = `<div class="billing-item billing-head"><span>차수</span><span>통화</span><span>금액</span><span>날짜</span><span>입금완료</span><span></span></div>`
       + Array.from({length: n}, (_, i) => {
@@ -73,6 +74,8 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
             <label style="white-space:nowrap;font-size:12px;color:var(--text2);cursor:pointer" title="실제로 입금되면 체크 (날짜 = 입금일)"><input type="checkbox" id="${prefix}-bp${i}" ${(bPaid||[])[i] === true ? 'checked' : ''}
                 onchange="markBillingPaid('${prefix}',${i},'${totalId}')"> 완료</label>
             <span style="cursor:pointer;color:var(--danger)" title="삭제" onclick="removeBillingItem('${prefix}',${i})">✕</span>
+            ${items.length >= 2 ? `<select class="bi-item" id="${prefix}-bi${i}" title="이 차수가 속한 품목" onchange="calcBilling('${prefix}','${totalId}')">${
+                items.map((it, k) => `<option value="${k}" ${Number((bItem||[])[i] || 0) === k ? 'selected' : ''}>${_escAttr(it.name || `품목 ${k + 1}`)}</option>`).join('')}</select>` : ''}
             <input type="text" class="bi-note" id="${prefix}-bn${i}" value="${_escAttr((bNotes||[])[i])}" placeholder="내역 (예: 1. ○○ 품목 계약금, 2. ××품목 시험비)">
             <label class="bi-pass" title="고객 대신 받아 그대로 내보내는 돈(심사비 등). 체크하면 수입실적·잔액 계산에서 빠집니다. 같은 금액을 지출비용에도 입력하세요."><input type="checkbox" id="${prefix}-bx${i}" ${(bPass||[])[i] === true ? 'checked' : ''}
                 onchange="calcBilling('${prefix}','${totalId}')"> 대납</label>
@@ -85,6 +88,9 @@ export function buildBillingGrid(contId, totalId, prefix, bArr, bDates, bCur, bN
 export function calcBilling(p, tId) {
     const amtEl = document.getElementById(p === 'm' ? 'm-amount' : 'c-amount');
     const curEl = document.getElementById(p === 'm' ? 'm-amount-currency' : 'c-amount-currency');
+    const its = getItems(p);   // 품목 2개 이상: 계약 금액 = 품목 금액 합계 (직접 입력 불가)
+    if (amtEl) { amtEl.readOnly = its.length >= 2; if (its.length >= 2) amtEl.value = its.reduce((s, x) => s + x.amount, 0) || ''; }
+    const itPaid = its.map(() => 0);
     const tAmt  = Number(amtEl?.value || 0);
     const tCur  = curEl?.value || 'KRW';
 
@@ -123,6 +129,8 @@ export function calcBilling(p, tId) {
         bKRW  += bKrw;
         // 같은 통화면 직접 합산, 다른 통화면 KRW 경유 역환산
         bOrig += bCur === tCur ? bAmt : fromKRW(bKrw);
+        const k = Number(document.getElementById(`${p}-bi${i}`)?.value || 0);
+        if (k < itPaid.length) itPaid[k] += bCur === tCur ? bAmt : fromKRW(bKrw);
     }
 
     // 환율 입력 패널: 비KRW 통화 존재 시 표시
@@ -157,6 +165,11 @@ export function calcBilling(p, tId) {
         remainLabel   = `${fmt(Math.round(tAmt - bOrig))} ${tCur}`;
     }
 
+    // 품목별 잔액 (계약 통화 기준)
+    document.querySelectorAll(`#${_iWrap(p)} .item-row`).forEach((d, k) => {
+        const rem = Math.round(its[k].amount - itPaid[k]), out = d.querySelector('.it-remain');
+        if (out) { out.textContent = `잔액 ${fmt(rem)} ${tCur}`; out.style.color = rem < 0 ? 'var(--danger)' : ''; }
+    });
     const el = document.getElementById(tId);
     if (el) el.innerHTML =
         `<span>계약총액 <strong>${contractLabel}</strong></span>` +
@@ -184,6 +197,55 @@ export function getBillingPaid(p) {
 export function getBillingPass(p) {
     return Array.from({length:_bCount(p)}, (_,i) => !!document.getElementById(`${p}-bx${i}`)?.checked);
 }
+export function getBillingItemIdx(p) {
+    return Array.from({length:_bCount(p)}, (_,i) => Number(document.getElementById(`${p}-bi${i}`)?.value || 0));
+}
+
+// ── 품목 (계약 1건에 품목 여러 개) ─────────────────────────────────
+// 품목이 2개 이상일 때만 목록을 보여 줌. 수입 차수는 차수 줄의 품목 선택으로 품목에 연결됨
+const _iWrap = p => p === 'm' ? 'medItemList' : 'certItemList';
+export function getItems(p) {
+    return [...document.querySelectorAll(`#${_iWrap(p)} .item-row`)].map(d => ({
+        id: d.dataset.id || '', name: d.querySelector('.it-name').value.trim(), amount: _num(d.querySelector('.it-amt').value) }));
+}
+// 품목 목록 그리기 (1개 이하면 비움 = 지금까지와 같은 화면)
+export function buildItems(p, items) {
+    const el = document.getElementById(_iWrap(p));
+    if (!el) return;
+    const list = (items || []).length >= 2 ? items : [];
+    el.innerHTML = (list.length ? `<div class="section-sub" style="margin-top:10px">품목 (계약 금액 = 품목 금액 합계)</div>` : '') + list.map((it, k) => `
+        <div class="item-row" data-id="${_escAttr(it.id)}" style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <input class="form-input it-name" type="text" placeholder="품목명" style="flex:1" value="${_escAttr(it.name)}" onchange="refreshItems('${p}')">
+            <input class="form-input it-amt" type="text" inputmode="decimal" placeholder="금액" style="width:150px" value="${Number(it.amount) ? Number(it.amount).toLocaleString('en-US') : ''}"
+                oninput="fmtCommaInput(this);calcBilling('${p}','${_bTotal(p)}')">
+            <span class="it-remain" style="width:170px;font-size:12px;color:var(--text2);white-space:nowrap"></span>
+            <span style="cursor:pointer;color:var(--danger)" title="품목 삭제" onclick="removeItem('${p}',${k})">✕</span>
+        </div>`).join('');
+}
+// 수입 격자를 현재 값 그대로 다시 그림 (품목 목록이 바뀌었을 때)
+function _rebuildGrid(p, bi = getBillingItemIdx(p)) {
+    buildBillingGrid(_bGrid(p), _bTotal(p), p, getBillingValues(p), getBillingDates(p), getBillingCurrencies(p), getBillingNotes(p), _bCount(p), getBillingPaid(p), getBillingPass(p), bi);
+}
+export function refreshItems(p) { _rebuildGrid(p); }
+// 품목 추가: 처음 누르면 지금 계약을 1번 품목으로 삼고 빈 품목을 하나 더 만듦
+export function addItem(p) {
+    let list = getItems(p);
+    if (list.length < 2) list = [{ id: '', name: document.getElementById(p === 'm' ? 'm-product' : 'c-certtype-etc')?.value || '',
+        amount: Number(document.getElementById(p === 'm' ? 'm-amount' : 'c-amount')?.value || 0) }];
+    const bi = getBillingItemIdx(p);
+    buildItems(p, [...list, { id: '', name: '', amount: 0 }]);
+    _rebuildGrid(p, bi);
+}
+// 품목 삭제: 연결된 수입 차수가 있으면 막음. 1개만 남으면 품목 목록을 접음(계약 금액은 남은 품목 금액)
+export function removeItem(p, k) {
+    const bi = getBillingItemIdx(p), vals = getBillingValues(p);
+    if (bi.some((x, i) => x === k && vals[i])) return alert('이 품목에 연결된 수입 차수가 있습니다.\n차수의 품목을 먼저 바꾸거나 차수를 지운 뒤 삭제하세요.');
+    const list = getItems(p); list.splice(k, 1);
+    const amtEl = document.getElementById(p === 'm' ? 'm-amount' : 'c-amount');
+    if (list.length < 2 && amtEl) amtEl.value = list[0]?.amount || '';
+    buildItems(p, list);
+    _rebuildGrid(p, bi.map(x => x > k ? x - 1 : x === k ? 0 : x));
+}
 // 입금 체크: 날짜가 비었거나 미래면 오늘로 (날짜 = 실제 입금일, 수정 가능)
 export function markBillingPaid(p, i, tId) {
     const d = document.getElementById(`${p}-bd${i}`), today = new Date().toLocaleDateString('sv-SE');
@@ -192,12 +254,12 @@ export function markBillingPaid(p, i, tId) {
 }
 // 수입 칸 추가/삭제 — 현재 값으로 그리드 재생성
 export function addBillingItem(p) {
-    buildBillingGrid(_bGrid(p), _bTotal(p), p, getBillingValues(p), getBillingDates(p), getBillingCurrencies(p), getBillingNotes(p), _bCount(p) + 1, getBillingPaid(p), getBillingPass(p));
+    buildBillingGrid(_bGrid(p), _bTotal(p), p, getBillingValues(p), getBillingDates(p), getBillingCurrencies(p), getBillingNotes(p), _bCount(p) + 1, getBillingPaid(p), getBillingPass(p), getBillingItemIdx(p));
 }
 export function removeBillingItem(p, idx) {
-    const v = getBillingValues(p), d = getBillingDates(p), c = getBillingCurrencies(p), n = getBillingNotes(p), pd = getBillingPaid(p), px = getBillingPass(p);
-    [v, d, c, n, pd, px].forEach(a => a.splice(idx, 1));
-    buildBillingGrid(_bGrid(p), _bTotal(p), p, v, d, c, n, 1, pd, px);
+    const v = getBillingValues(p), d = getBillingDates(p), c = getBillingCurrencies(p), n = getBillingNotes(p), pd = getBillingPaid(p), px = getBillingPass(p), bi = getBillingItemIdx(p);
+    [v, d, c, n, pd, px, bi].forEach(a => a.splice(idx, 1));
+    buildBillingGrid(_bGrid(p), _bTotal(p), p, v, d, c, n, 1, pd, px, bi);
 }
 
 // ── 의료기기팀 모달 ───────────────────────────────────────────────
@@ -221,6 +283,7 @@ export function openMedModal(type) {
     if (hqw) hqw.innerHTML = '';
     const sw = document.getElementById('m-stage-wrap');
     if (sw) sw.innerHTML = '';
+    buildItems('m', []);
     buildBillingGrid('medBillingGrid','medBillingTotal','m',[],[],[],[]);
     // 의료기기 '상담'은 계약이 아니므로 계약금액/지출비용/수입분할 섹션 숨김
     document.querySelectorAll('.contract-only-med').forEach(el => {
@@ -289,7 +352,8 @@ export function editMed(id) {
         const cb = document.querySelector(`#m-stage-wrap input[value="${st}"]`);
         if (cb) { cb.checked = true; cb.parentElement.style.background = 'var(--med-light)'; cb.parentElement.style.color = 'var(--med)'; }
     });
-    buildBillingGrid('medBillingGrid','medBillingTotal','m', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass);
+    buildItems('m', r.items);
+    buildBillingGrid('medBillingGrid','medBillingTotal','m', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass, r.billingItem);
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('med', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원
@@ -320,6 +384,7 @@ export function openCertModal(type) {
     if (cdew) cdew.innerHTML = '';
     const chqw = document.getElementById('c-hq-settle-wrap');
     if (chqw) chqw.innerHTML = '';
+    buildItems('c', []);
     buildBillingGrid('certBillingGrid','certBillingTotal','c',[],[],[],[]);
     const cf = document.getElementById('certContractFields');
     const cs = document.getElementById('certConsultSection');
@@ -361,7 +426,8 @@ export function editCert(id) {
         if (el) el.value = val || '';
     });
     toggleCertTypeEtc();
-    buildBillingGrid('certBillingGrid','certBillingTotal','c', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass);
+    buildItems('c', r.items);
+    buildBillingGrid('certBillingGrid','certBillingTotal','c', r.billingRaw || r.billing, r.billingDates, r.billingCurrencies, r.billingNotes, 1, r.billingPaid, r.billingPass, r.billingItem);
     // 동적 기타 비용 항목 복원
     window.loadDynamicExpenses?.('cert', r.expExtra || []);
     // 외부기관 참고 기타 비용 항목 복원
@@ -413,6 +479,9 @@ export function openTaskModal(type) {
 window.closeModal = closeModal;
 window.buildBillingGrid = buildBillingGrid;
 window.addBillingItem = addBillingItem;
+window.addItem = addItem;
+window.removeItem = removeItem;
+window.refreshItems = refreshItems;
 window.removeBillingItem = removeBillingItem;
 window.calcBilling = calcBilling;
 window.markBillingPaid = markBillingPaid;
