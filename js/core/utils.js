@@ -91,6 +91,16 @@ export function downloadCSV(tableId, filename) {
     a.href = url; a.download = filename + '.csv'; a.click();
 }
 
+// ── 이월: 이전 연도에 시작했지만 끝나지 않은 건 (저장된 연도는 바꾸지 않고 다음 해 화면에도 표시) ──
+// 계약 = 완료·취소 제외 / 상담 = 보관·계약보류·계약불가 제외
+export function isCarried(r, y) {
+    if (!(r.year < y)) return false;
+    if (r.recordType === 'consult') return !r.archived && !['계약보류', '계약불가'].includes(r.consultStatus || r.contracted);
+    return r.stage !== '완료' && r.status !== '완료' && r.status !== '취소';
+}
+export const isInYear = (r, y) => r.year === y || isCarried(r, y);
+export const carriedBadge = (r, y) => isCarried(r, y) ? ` <span class="badge badge-amber" title="${r.year}년 시작, 미완료">이월 ${r.year}</span>` : '';
+
 // ── isRowVisibleInYear (연도별 레코드 표시 여부) ──────────────────
 export function isRowVisibleInYear(r, y) {
     if (y < r.year) return false;
