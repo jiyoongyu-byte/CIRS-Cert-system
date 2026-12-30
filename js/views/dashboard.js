@@ -1,7 +1,7 @@
 // js/views/dashboard.js — 전체 현황 대시보드
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { fmt, fmtM, toKRW, isPaid } from '../core/utils.js';
+import { fmt, fmtM, toKRW, isPaid, isInYear, isCarried, carriedBadge, profitOf } from '../core/utils.js';
 import { expireOf } from './alerts.js';   // 인증 만료일 계산 (로그인 갱신 팝업과 같은 기준)
 
 // 차트 인스턴스 보관 (중복 생성 방지)
@@ -22,8 +22,8 @@ export function renderDashboard() {
     const isRep    = user === (window.REP_USER || '대표이사');
 
     // ── 전체 현황은 전원 열람 (팀 필터 없음) ─────────────────────
-    const medData  = (state.med  || []).filter(r => r.year === year);
-    const certData = (state.cert || []).filter(r => r.year === year);
+    const medData  = (state.med  || []).filter(r => isInYear(r, year));
+    const certData = (state.cert || []).filter(r => isInYear(r, year));
 
     // 계약 (완료/취소 제외한 진행중)
     const medContracts  = medData.filter(r  => r.recordType === 'contract' && r.status !== '완료' && r.status !== '취소');
@@ -35,11 +35,14 @@ export function renderDashboard() {
     const certConsults  = certData.filter(r => r.recordType === 'consult' && r.contracted    !== '계약보류' && !r.archived);
     const allConsults   = [...medConsults, ...certConsults];
 
-    // 수입 실적 합계 (입금 확인된 차수만)
+    // 진행 계약의 누적 입금 (수금률 계산용, 입금 확인된 차수만)
     const calcBilled = rows => rows.reduce((s, r) =>
         s + (r.billing || []).reduce((bs, amt, i) => !isPaid(r, i) ? bs :
             bs + toKRW(Number(amt || 0), (r.billingCurrencies || [])[i] || 'KRW', (r.billingDates || [])[i] || ''), 0), 0);
-    const totalBilled = calcBilled(allContracts);
+    const totalPaid = calcBilled(allContracts);
+    // 수입 실적 = 해당 연도 입금액 (수입 탭과 같은 기준: 완료·이월 계약 모두 포함)
+    const everyContract = [...(state.med || []), ...(state.cert || [])].filter(r => r.recordType === 'contract');
+    const totalBilled = profitOf(everyContract, year).income;
 
     // 계약 금액 합계
     const totalContractAmt = allContracts.reduce((s, r) =>
@@ -49,16 +52,16 @@ export function renderDashboard() {
     const showMoney = isExec || (userTeam !== '열람전용');
 
     // ── 1. 통계 카드 ─────────────────────────────────────────────
-    renderStats(allContracts, allConsults, totalContractAmt, totalBilled, showMoney, year);
+    renderStats(allContracts, allConsults, totalContractAmt, totalBilled, totalPaid, showMoney, year);
 
     // ── 2. 수/발신 업무 ──────────────────────────────────────────
     renderMyTasks(state, user, isExec);
 
     // ── 3. 진행중 계약 모니터링 ──────────────────────────────────
-    renderActiveProjects(allContracts, showMoney);
+    renderActiveProjects(allContracts, showMoney, year);
 
     // ── 4. 상담 진행 현황 ────────────────────────────────────────
-    renderConsults(allConsults);
+    renderConsults(allConsults, year);
 
     // ── 5. 병목 분석 ─────────────────────────────────────────────
     renderBottleneck(allContracts);
@@ -78,36 +81,37 @@ export function renderDashboard() {
         console.warn('⚠️ Chart.js가 아직 로드되지 않았습니다.');
         return;
     }
-    renderDashChart(state, year, allContracts, showMoney);
+    renderDashChart(state, year, everyContract, showMoney);
 }
 
 // ── 통계 카드 렌더링 ──────────────────────────────────────────────
-function renderStats(allContracts, allConsults, totalAmt, totalBilled, showMoney, year) {
+function renderStats(allContracts, allConsults, totalAmt, totalBilled, totalPaid, showMoney, year) {
     const el = document.getElementById('dashStats');
     if (!el) return;
 
-    const contractPct = totalAmt > 0 ? Math.min(Math.round(totalBilled / totalAmt * 100), 100) : 0;
+    const contractPct = totalAmt > 0 ? Math.min(Math.round(totalPaid / totalAmt * 100), 100) : 0;
+    const carried     = rows => { const n = rows.filter(r => isCarried(r, year)).length; return n ? ` · 이월 ${n}건 포함` : ''; };
     const cntPct      = Math.min(allContracts.length * 4, 100);
     const consPct     = Math.min(allConsults.length * 5, 100);
 
     el.innerHTML = `
         <div class="stat-card">
-            <div class="stat-label">진행중 계약 건수 (${year}년)</div>
+            <div class="stat-label">진행중 계약 건수 (${year}년${carried(allContracts)})</div>
             <div class="stat-value">${allContracts.length}<span style="font-size:12px;color:var(--text3);margin-left:4px">건</span></div>
             <div class="stat-bar"><div class="stat-fill fill-med" style="width:${cntPct}%"></div></div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">${year}년 계약 금액 합계</div>
+            <div class="stat-label">${year}년 진행중 계약 금액 합계</div>
             <div class="stat-value" style="font-size:16px">${showMoney ? fmtM(totalAmt) : '***'}</div>
             <div class="stat-bar"><div class="stat-fill fill-cert" style="width:100%"></div></div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">${year}년 수입 실적 (달성률 ${showMoney ? contractPct + '%' : '***'})</div>
+            <div class="stat-label">${year}년 수입 실적 (진행 계약 수금률 ${showMoney ? contractPct + '%' : '***'})</div>
             <div class="stat-value" style="font-size:16px">${showMoney ? fmtM(totalBilled) : '***'}</div>
             <div class="stat-bar"><div class="stat-fill fill-success" style="width:${showMoney ? contractPct : 0}%"></div></div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">진행중 상담 건수 (${year}년)</div>
+            <div class="stat-label">진행중 상담 건수 (${year}년${carried(allConsults)})</div>
             <div class="stat-value">${allConsults.length}<span style="font-size:12px;color:var(--text3);margin-left:4px">건</span></div>
             <div class="stat-bar"><div class="stat-fill fill-accent" style="width:${consPct}%"></div></div>
         </div>
@@ -157,7 +161,7 @@ function renderMyTasks(state, user, isExec) {
 }
 
 // ── 진행중 계약 모니터링 ─────────────────────────────────────────
-function renderActiveProjects(allContracts, showMoney) {
+function renderActiveProjects(allContracts, showMoney, year) {
     const el = document.getElementById('myProjectsList');
     if (!el) return;
 
@@ -187,7 +191,7 @@ function renderActiveProjects(allContracts, showMoney) {
 
         return `<div class="ws-item" style="border-left:3px solid ${teamColor}; cursor:default">
             <div style="flex:1; min-width:0">
-                <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.client || ''}</div>
+                <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.client || ''}${carriedBadge(r, year)}</div>
                 <div class="ws-meta">
                     ${typeLabel} · ${r.manager || ''}
                     ${dueDate ? (overdue
@@ -203,7 +207,7 @@ function renderActiveProjects(allContracts, showMoney) {
 }
 
 // ── 상담 진행 현황 ────────────────────────────────────────────────
-function renderConsults(allConsults) {
+function renderConsults(allConsults, year) {
     const el = document.getElementById('speedStarList');
     if (!el) return;
 
@@ -221,7 +225,7 @@ function renderConsults(allConsults) {
 
         return `<div class="ws-item" style="border-left:3px solid ${teamColor}; cursor:default">
             <div style="flex:1; min-width:0">
-                <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.client || ''}</div>
+                <div class="ws-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.client || ''}${carriedBadge(r, year)}</div>
                 <div class="ws-meta">${typeLabel} · ${r.manager || ''}</div>
             </div>
             <span class="badge badge-gray" style="font-size:10px;flex-shrink:0">${status}</span>

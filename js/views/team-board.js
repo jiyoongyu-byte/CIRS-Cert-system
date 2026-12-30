@@ -1,7 +1,7 @@
 // js/views/team-board.js — 팀별 계약/상담/완료대장 렌더링
 
 import { getState, getCurrentYear, getCurrentUser } from '../core/store.js';
-import { fmt, fmtM, tt, sanitize, toKRW, getRates, getRatesFor, isPaid } from '../core/utils.js';
+import { fmt, fmtM, tt, sanitize, toKRW, getRates, getRatesFor, isPaid, isInYear, carriedBadge } from '../core/utils.js';
 import { yearPicker } from '../components/year-picker.js';   // 연도 선택 팝업
 
 const getBody = id => {
@@ -167,7 +167,7 @@ export function renderMedConsult() {
     const state   = getState();
     const year    = getCurrentYear();
     // 보관(archived) 건은 재상담 대기 목록에서 열람 — 원래 상담상태는 유지
-    const data    = (state.med || []).filter(x => x.year === year && x.recordType === 'consult' && x.consultStatus !== '계약보류' && !x.archived);
+    const data    = (state.med || []).filter(x => isInYear(x, year) && x.recordType === 'consult' && x.consultStatus !== '계약보류' && !x.archived);
     const archive = (state.med || []).filter(x => x.year === year && x.recordType === 'consult' && (x.consultStatus === '계약보류' || x.archived));
     const isRep   = isRepUser();
 
@@ -192,7 +192,7 @@ export function renderMedConsult() {
     } else {
         tbody.innerHTML = data.map((r, i) => `<tr>
             <td>${i + 1}</td>
-            <td class="client-name">${sanitize(r.client)}</td>
+            <td class="client-name">${sanitize(r.client)}${carriedBadge(r, year)}</td>
             <td>${sanitize(r.grade || '')}</td>
             <td>${sanitize(r.product || '')}</td>
             <td>${sanitize(r.biztype || '')}</td>
@@ -331,7 +331,7 @@ export function renderCertConsult() {
     const state   = getState();
     const year    = getCurrentYear();
     // 보관(archived) 건은 재상담 대기 목록에서 열람 — 원래 상담상태는 유지
-    const data    = (state.cert || []).filter(x => x.year === year && x.recordType === 'consult' && x.contracted !== '계약보류' && !x.archived);
+    const data    = (state.cert || []).filter(x => isInYear(x, year) && x.recordType === 'consult' && x.contracted !== '계약보류' && !x.archived);
     const archive = (state.cert || []).filter(x => x.year === year && x.recordType === 'consult' && (x.contracted === '계약보류' || x.archived));
     const isRep   = isRepUser();
 
@@ -356,7 +356,7 @@ export function renderCertConsult() {
     } else {
         tbody.innerHTML = data.map((r, i) => `<tr>
             <td>${i + 1}</td>
-            <td class="client-name">${sanitize(r.client)}</td>
+            <td class="client-name">${sanitize(r.client)}${carriedBadge(r, year)}</td>
             <td>${sanitize(certLabel(r))}</td>
             <td>${sanitize(r.manager || '')}</td>
             <td>${sanitize(r.date || '')}</td>
