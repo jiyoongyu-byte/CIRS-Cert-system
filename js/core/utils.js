@@ -125,6 +125,16 @@ export function isPaid(r, i) {
     return (r.billingPaid || [])[i] === true && (!d || d <= new Date().toLocaleDateString('sv-SE'));
 }
 
+// ── 결산표: y년에 입금된 금액(원화). 계약 연도·완료 여부와 관계없이 입금일의 연도로 셈 ──
+export function paidInYear(r, y) {
+    return (r.billing || []).reduce((s, v, i) => {
+        const d = (r.billingDates || [])[i] || '';
+        return Number(v) && isPaid(r, i) && d.slice(0, 4) === String(y) ? s + toKRW(Number(v), (r.billingCurrencies || [])[i] || 'KRW', d) : s;
+    }, 0);
+}
+// 결산표 표시 대상 = 그해 계약 + 이월 계약 + 그해 입금이 있는 계약(완료 포함)
+export const isSettledInYear = (r, y) => isInYear(r, y) || paidInYear(r, y) !== 0;
+
 // ── 대납 차수 가리기: 고객 대신 받아 그대로 내보내는 돈(심사비 등)은 수입·잔액 계산에서 뺌 ──
 // 원래 금액은 billingRaw에 보관하고, 화면 계산이 쓰는 billing에서는 대납 차수를 0으로 둠
 export function maskPass(r) {

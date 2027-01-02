@@ -166,6 +166,11 @@ export function renderKpiProfit() {
         stats[m].count++;
         stats[m].amt += toKRW(r.amount, r.amountCurrency, r.startdate || r.contractdate || '');
     });
+    // 올해 신규 계약이 없어도 이전 연도 계약의 올해 입금·지출이 있으면 표시
+    [...new Set(all.map(r => r.manager || '미지정'))].forEach(m => {
+        const pf = profitOf(all.filter(r => (r.manager || '미지정') === m), y);
+        if (!stats[m] && (pf.income || pf.expense)) stats[m] = { count:0, amt:0 };
+    });
     // 순이익·마진율 = 공통 기준(입금 확인 수입 − 지출, 해당 연도·오늘까지), 마진율 분모는 수입 실적
     let arr = Object.keys(stats).map(m => {
         const pf = profitOf(all.filter(r => (r.manager || '미지정') === m), y);

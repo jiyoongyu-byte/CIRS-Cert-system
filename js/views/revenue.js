@@ -1,7 +1,7 @@
 // js/views/revenue.js — 수입계획 및 실적 뷰
 
 import { getState, getCurrentYear, getRevTeam, setRevTeam, ensureRevYear } from '../core/store.js';
-import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid, expenseItems, isInYear, isCarried, carriedBadge } from '../core/utils.js';
+import { toKRW, fmt, fmtM, fmtMil, getBilledActual, isPaid, expenseItems, isSettledInYear, paidInYear } from '../core/utils.js';
 
 let chartRevMixed    = null;
 let chartTopServices = null;
@@ -245,12 +245,12 @@ export function renderRevenue() {
     const tbody = document.querySelector('#revContractTable tbody');
     if (tbody) {
         const tableRows = team === 'med'
-            ? medRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀',    _item: r.biztype || r.product || '' }))
+            ? medRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀',    _item: r.biztype || r.product || '' }))
             : team === 'cert'
-            ? certRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' }))
+            ? certRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' }))
             : [
-                ...medRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀',    _item: r.biztype || r.product || '' })),
-                ...certRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' })),
+                ...medRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀',    _item: r.biztype || r.product || '' })),
+                ...certRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' })),
               ];
 
         tbody.innerHTML = !tableRows.length
@@ -263,6 +263,7 @@ export function renderRevenue() {
                     if (!isPaid(r, bi)) return s;   // 입금 확인된 차수만
                     return s + toKRW(Number(v || 0), (r.billingCurrencies || [])[bi] || 'KRW', bd);
                 }, 0);
+                const paidY  = paidInYear(r, y);   // 선택 연도에 입금된 금액
                 const total  = toKRW(Number(r.amount || 0), _cur, r.startdate || r.contractdate || '');
                 // 잔액: 환산 없이 계약 통화로 직접 차감
                 const paidSame = (r.billing || []).reduce((s, v, bi) => {
@@ -274,12 +275,13 @@ export function renderRevenue() {
                 return `<tr>
                     <td>${i + 1}</td>
                     <td><span class="badge ${r._team === '의료기기팀' ? 'badge-med' : 'badge-cert'}">${r._team === '의료기기팀' ? '의료기기' : '제품인증'}</span></td>
-                    <td>${r.client || ''}${carriedBadge(r, y)}</td>
+                    <td>${r.client || ''}${r.year < y ? ` <span class="badge badge-amber" title="${r.year}년 계약">이월 ${r.year}</span>` : ''}</td>
                     <td>${r._item}</td>
                     <td>${r.startdate || r.contractdate || ''}</td>
                     <td style="text-align:right;white-space:nowrap">${fmt(r.amount || 0)} ${_cur}${
                         _cur !== 'KRW' ? `<br><span style="font-size:11px;color:var(--text3)">(${fmt(total)} KRW)</span>` : ''}</td>
-                    <td style="text-align:right;white-space:nowrap;color:var(--success);font-weight:700">${fmt(Math.round(paid))} KRW</td>
+                    <td style="text-align:right;white-space:nowrap;color:var(--success);font-weight:700">${fmt(Math.round(paidY))} KRW${
+                        Math.round(paid - paidY) ? `<br><span style="font-size:11px;color:var(--text3);font-weight:400">(다른 연도 ${fmt(Math.round(paid - paidY))})</span>` : ''}</td>
                     <td style="text-align:right;white-space:nowrap;color:${remainOrig < -0.5 ? 'var(--danger)' : remainOrig > 0 ? 'var(--warn)' : 'var(--text3)'}">${fmt(Math.round(remainOrig))} ${_cur}</td>
                     <td>${r.manager || ''}</td>
                 </tr>`;
@@ -565,12 +567,12 @@ export function exportRevenueExcel() {
 
     // 시트2: 계약별 수입 결산 내역
     const tableRows = team === 'med'
-        ? medRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀', _item: r.biztype || r.product || '' }))
+        ? medRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀', _item: r.biztype || r.product || '' }))
         : team === 'cert'
-        ? certRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' }))
+        ? certRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' }))
         : [
-            ...medRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀', _item: r.biztype || r.product || '' })),
-            ...certRows.filter(r => isInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' })),
+            ...medRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'의료기기팀', _item: r.biztype || r.product || '' })),
+            ...certRows.filter(r => isSettledInYear(r, y)).map(r => ({ ...r, _team:'제품환경인증팀', _item: r.certtype || '' })),
           ];
     const sheet2 = tableRows.map((r, i) => {
         const cur   = r.amountCurrency || 'KRW';
@@ -586,12 +588,13 @@ export function exportRevenueExcel() {
         }, 0);
         const total = toKRW(Number(r.amount || 0), cur, r.startdate || r.contractdate || '');
         return {
-            '순번': i + 1, '팀': r._team, '업체명': r.client || '', '항목': r._item, '이월': isCarried(r, y) ? `${r.year}년` : '',
+            '순번': i + 1, '팀': r._team, '업체명': r.client || '', '항목': r._item, '이월': r.year < y ? `${r.year}년` : '',
             '발생월': r.startdate || r.contractdate || '',
             '통화': cur,
             '계약금액(원화폐)': Number(r.amount || 0),
             '계약금액(KRW)': Math.round(total),
-            '수입실적(KRW)': Math.round(paid),
+            [`${y}년 수입실적(KRW)`]: Math.round(paidInYear(r, y)),
+            '누적 입금(KRW)': Math.round(paid),
             '잔액(원화폐)': Number(r.amount || 0) - paidSame,
             '담당자': r.manager || ''
         };
